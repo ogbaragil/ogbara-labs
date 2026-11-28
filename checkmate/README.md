@@ -23,6 +23,7 @@ Moves are shown in standard notation and can be copied as PGN.
 | `public/ai.js` | Web worker that runs the computer's search off the main thread |
 | `public/board3d.js` | The 3D board, bundled with the parts of three.js it uses (MIT). Loaded only when a player turns 3D on |
 | `tools/board3d.src.js` | Source for `board3d.js` — rebuild with `npm run build:3d` |
+| `tools/perft-test.js` | Rules check for `engine.js` (perft on standard positions + draw rules): `node tools/perft-test.js` |
 | `src/worker.js` | Serves `public/` and runs online games |
 | `wrangler.toml` | Cloudflare settings (Worker, static assets, Durable Object) |
 
@@ -73,7 +74,10 @@ Open http://localhost:8787 in a normal and a private window to try online play.
 
 Edit files in `public/`, then bump `CACHE` in `public/sw.js`
 (`checkmate-v1` → `checkmate-v2`). If you change `engine.js` or `ai.js`, also
-bump their `?v=` everywhere they're referenced (`index.html`, `ai.js`, `sw.js`).
+bump their `?v=` everywhere they're referenced (`index.html`, `ai.js`, `sw.js`). Run
+`node tools/perft-test.js` after any change to `engine.js`. It must print
+"All rules checks passed" before you deploy, because the online referee uses
+the same file.
 
 To change the 3D board, edit `tools/board3d.src.js`, then:
 
