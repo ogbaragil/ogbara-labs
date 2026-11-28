@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-AU">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tilecraft">
 <title>Tilecraft — a crossword tile game</title>
-<meta name="description" content="Build words on a 15×15 board. Play solo against the computer or pass-and-play with a friend. No ads, no accounts, works offline.">
+<meta name="description" content="Build words on a 15×15 board. Play solo against the computer, pass-and-play with a friend, or online on two devices. No ads, no accounts, works offline.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -30,9 +30,9 @@
   --display:"Bricolage Grotesque",system-ui,sans-serif; --body:"Albert Sans",system-ui,sans-serif;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{height:100%}
+html{height:100%;background:var(--bg2)}body{min-height:100%}
 body{margin:0;font-family:var(--body);color:var(--ink);user-select:none;-webkit-user-select:none;overscroll-behavior:none;
-  background:radial-gradient(900px 500px at 50% -10%,rgba(60,198,160,.14),transparent 60%),linear-gradient(180deg,var(--bg),var(--bg2));
+  background:radial-gradient(900px 500px at 50% -10%,rgba(60,198,160,.14),transparent 60%),linear-gradient(180deg,var(--bg),var(--bg2));background-attachment:fixed;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer}
 input{font-family:inherit}
@@ -69,7 +69,9 @@ input{font-family:inherit}
   background:linear-gradient(120deg,color-mix(in srgb,var(--p2) 26%,var(--panel)),var(--panel) 70%);border:1px solid color-mix(in srgb,var(--p2) 55%,transparent);
   box-shadow:0 14px 36px rgba(0,0,0,.3);transition:transform .15s}
 .daily-btn:active{transform:scale(.98)}.daily-btn:disabled{opacity:.5}
-.daily-btn .cal{font-size:30px}.daily-btn b{display:block;font-family:var(--display);font-size:19px}
+.daily-btn .cal{flex:none;width:46px;height:50px;border-radius:10px;overflow:hidden;display:flex;flex-direction:column;background:var(--ink);box-shadow:0 4px 12px rgba(0,0,0,.35);text-align:center}
+.daily-btn .cal i{display:block;font-style:normal;font-size:10px;font-weight:800;letter-spacing:.08em;padding:3px 0 2px;background:var(--p2);color:#1b1240}
+.daily-btn .cal b{flex:1;display:grid;place-items:center;font-family:var(--display);font-size:22px;color:var(--bg);line-height:1}.daily-btn b{display:block;font-family:var(--display);font-size:19px}
 .daily-btn small{color:var(--muted);font-size:13px;font-weight:600}
 .daily-btn .go{margin-left:auto;font-size:22px;color:var(--p2)}
 .dres{text-align:center}
@@ -96,6 +98,8 @@ input{font-family:inherit}
 .pl{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-radius:14px;background:var(--panel);border:1px solid var(--line);transition:box-shadow .35s,border-color .35s,background .35s,transform .35s cubic-bezier(.2,.8,.3,1.3);min-width:0}
 .pl>*{position:relative}
 .pl .nm{flex:1;font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl.mine .dot{display:none}
+.pl .me{flex:none;padding:2px 6px;border-radius:6px;background:var(--pc);color:#08141f;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
 .pl .sc{display:inline-block;font-family:var(--display);font-weight:800;font-size:22px;line-height:1;font-variant-numeric:tabular-nums}
 .pl.on{border-color:var(--pc);background:color-mix(in srgb,var(--pc) 16%,var(--panel));box-shadow:0 0 0 1px var(--pc),0 8px 28px color-mix(in srgb,var(--pc) 30%,transparent);transform:translateY(-1px)}
 .pl.on::before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,color-mix(in srgb,var(--pc) 28%,transparent) 50%,transparent 70%);transform:translateX(-110%);animation:sheen 3.2s ease-in-out infinite}
@@ -221,6 +225,24 @@ input{font-family:inherit}
   .rack .tile{width:min(12.4vw,60px);height:min(12.4vw,60px);font-size:min(7vw,32px)}
   .act{min-height:56px}
 }
+/* ---------- Phones on their side: the board used to shrink to a thumbnail ---------- */
+@media (orientation:landscape) and (max-height:560px){
+  #game{max-width:none;height:100dvh;grid-template-columns:auto minmax(300px,460px);grid-template-rows:auto minmax(0,1fr) auto;
+    grid-template-areas:"board top" "board status" "board dock";column-gap:16px;justify-content:center;padding:6px 10px}
+  .boardwrap{align-items:center}
+  .boardview{--s:calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+  .top{padding:2px 0 4px}
+  .status{padding:4px 0;align-items:center;min-height:0}
+  .dock{padding-top:4px;gap:8px}
+  .rack{min-height:0}
+  .rack .tile{width:min(5.6vw,50px);height:min(5.6vw,50px);font-size:min(3.2vw,27px)}
+  .act{min-height:44px}
+  #menu{padding:16px 18px;gap:14px}
+}
+/* ---------- Keyboard hint for desktop players ---------- */
+.kbd{display:inline-block;min-width:1.6em;padding:1px 6px;border-radius:6px;border:1px solid var(--line);background:rgba(0,0,0,.25);font-size:.85em;font-weight:800;color:var(--ink);text-align:center}
+/* very narrow phones: the YOU badge becomes a ring on your colour square so the name keeps its room */
+@media (max-width:379px){.pl .me{display:none!important}.pl.mine .dot{display:block;box-shadow:inset 0 -2px 0 var(--te),0 0 0 2px #fff;opacity:1}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -230,7 +252,7 @@ input{font-family:inherit}
 <section id="menu">
   <div class="logo" aria-label="Tilecraft"></div>
   <p class="tagline">Build words. Chase the triple. Outscore your rival.</p>
-  <button class="daily-btn" id="dailyBtn" disabled><span class="cal">📅</span><span><b>Daily puzzle</b><small id="dailySub">Loading…</small></span><span class="go">›</span></button>
+  <button class="daily-btn" id="dailyBtn" disabled><span class="cal" id="dailyCal" aria-hidden="true"><i></i><b></b></span><span><b>Daily puzzle</b><small id="dailySub">Loading…</small></span><span class="go">›</span></button>
   <div class="card">
     <div class="seg" id="modeSeg">
       <button data-mode="solo" class="on">🤖 Solo</button>
@@ -264,7 +286,7 @@ input{font-family:inherit}
     <button class="btn ghost" id="rulesBtn2">How to play</button>
   </div>
   <div class="stats" id="stats"></div>
-  <p class="foot">An <a href="https://ogbara.com.au/tilecraft">Ogbara</a> game · no ads · works offline</p>
+  <p class="foot">An <a href="https://ogbara.com.au/tilecraft">Ogbara</a> game · no ads · works offline<br><a href="https://ogbara.com.au/privacy" target="_blank" rel="noopener">Privacy</a> · <a href="https://ogbara.com.au/terms" target="_blank" rel="noopener">Terms</a></p>
 </section>
 
 <!-- ================= GAME ================= -->
@@ -499,6 +521,7 @@ function syncMenu() {
   if (ds.streak && ds.last && (ds.last === dateKey() || ds.last === dateKey(-1))) parts.push(`<div><b>🔥 ${ds.streak}</b>Daily streak</div>`);
   if (st.bestWord) parts.push(`<div><b>${esc(st.bestWord.w.toUpperCase())}</b>Best word · ${st.bestWord.s}</div>`);
   $("#stats").innerHTML = parts.join("");
+  const today = new Date(); $("#dailyCal i").textContent = today.toLocaleDateString("en-AU", { month: "short" }).toUpperCase().replace(".", ""); $("#dailyCal b").textContent = today.getDate();
   const dr = load(DAILY, {});
   $("#dailySub").textContent = dr.key === dateKey() && dr.done
     ? `✓ Done today · ${dr.score}/${dr.best}${ds.streak ? ` · 🔥 ${ds.streak}` : ""}`
@@ -632,7 +655,7 @@ function renderPlayers() {
   const sig = G.mode + G.players.length;
   if (wrap.dataset.sig !== sig) {
     wrap.dataset.sig = sig;
-    wrap.innerHTML = G.players.map((_, i) => `<div class="pl" data-i="${i}" style="--pc:var(--p${i + 1})"><span class="dot o${G.mode === "daily" && i ? 2 : i}"></span><span class="nm"></span><span class="sc"></span></div>`).join("");
+    wrap.innerHTML = G.players.map((_, i) => `<div class="pl" data-i="${i}" style="--pc:var(--p${i + 1})"><span class="dot o${G.mode === "daily" && i ? 2 : i}"></span><span class="me hidden">You</span><span class="nm"></span><span class="sc"></span></div>`).join("");
   }
   G.players.forEach((p, i) => {
     const el = wrap.children[i];
@@ -641,7 +664,9 @@ function renderPlayers() {
     el.classList.toggle("on", on);
     el.classList.toggle("off", G.mode === "online" && !p.online);
     el.title = G.mode === "online" ? (p.online ? "Online" : "Offline") : "";
-    el.querySelector(".nm").textContent = p.name + (G.mode === "online" && i === G.seat ? " (you)" : "");
+    el.querySelector(".nm").textContent = p.name;
+    el.querySelector(".me").classList.toggle("hidden", !(G.mode === "online" && i === G.seat));
+    el.classList.toggle("mine", G.mode === "online" && i === G.seat);
     if (!scoreAnim[i]) shown[i] = p.score;
     el.querySelector(".sc").textContent = shown[i];
     if (on && !was) anim(el, [{ transform: "scale(1)" }, { transform: "scale(1.06) translateY(-2px)" }, { transform: "translateY(-1px)" }], { duration: 420, easing: "cubic-bezier(.2,.8,.3,1.4)" });
@@ -1185,7 +1210,8 @@ function recordStats() {
 let handoffOpen = false;
 function openLayer(html, onClose) {
   const l = $("#layer");
-  l.innerHTML = `<div class="overlay"><div class="sheet">${html}</div></div>`;
+  l.innerHTML = `<div class="overlay"><div class="sheet" role="dialog" aria-modal="true" tabindex="-1">${html}</div></div>`;
+  setTimeout(() => { const sh = l.querySelector(".sheet"); if (sh && !sh.contains(document.activeElement)) try { sh.focus({ preventScroll: true }); } catch {} }, 30);
   l.firstElementChild.addEventListener("click", (e) => { if (e.target === l.firstElementChild) { closeLayer(); onClose && onClose(); } });
   return l.querySelector(".sheet");
 }
@@ -1242,13 +1268,14 @@ function showRules() {
       <li>Coloured squares multiply the tiles placed on them: <b>2L/3L</b> double or triple a letter, <b>2W/3W</b> double or triple the word. The ★ is a double word.</li>
       <li>Use all 7 tiles in one turn for a <b>+50 bingo</b>.</li>
       <li>Blank tiles can be any letter and score 0.</li>
-      <li>Against the computer you get <b>3 hints</b> a game. Tapping Hint again on the same turn shows the next suggestion for free. Games with hints don't count toward your best scores.</li>
+      <li>Against the computer you get <b>3 hints</b> a game. Tapping Hint again on the same turn shows the next suggestion for free. Games with hints don't count towards your best scores.</li>
       <li>Played tiles take on the <b style="color:var(--p1)">colour</b> of the <b style="color:var(--p2)">player</b> who placed them, so you can see at a glance who built what.</li>
       <li>Instead of playing you can <b>swap</b> tiles (needs 7+ in the bag) or <b>pass</b>.</li>
       <li>The game ends when the bag is empty and someone plays their last tile (they gain the value of their rival's leftover tiles, who loses it), or after six scoreless turns in a row.</li>
     </ol>
     <p><b>Daily puzzle:</b> everyone gets the same board and rack each day. Find the highest-scoring play you can. You can try placements freely, but you only get one submit. Come back each day to build a streak.</p>
     <p><b>Controls:</b> drag tiles onto the board, or tap a tile then tap a square. Tap a placed tile to take it back. On phones the board zooms in while you build a word; double-tap to zoom in or out, and drag to look around. Words are checked against a 170,000-word list as you place them.</p>
+    <p><b>Keyboard:</b> <span class="kbd">Enter</span> plays your word, <span class="kbd">Backspace</span> takes back the last tile, <span class="kbd">Esc</span> takes them all back or closes a panel.</p>
     <div class="legend"><span><i style="background:var(--tw)"></i>Triple word</span><span><i style="background:var(--dw)"></i>Double word</span><span><i style="background:var(--tl)"></i>Triple letter</span><span><i style="background:var(--dl)"></i>Double letter</span></div>
     <button class="btn primary" data-close>Got it</button>`);
   s.querySelector("[data-close]").onclick = closeLayer;
@@ -1316,7 +1343,7 @@ function showGameOver() {
   };
   const s = openLayer(`<h2>${esc(title)}</h2>
     <div class="final-scores">${ps.map((p) => `<div style="border-left:4px solid var(--p${p.i + 1})"><span>${esc(p.name)}<small>${best(p.i)}</small></span><b>${p.score}</b></div>`).join("")}</div>
-    ${G.mode === "solo" && assisted() ? `<p style="text-align:center;font-size:13px">💡 ${HINTS - hintsLeft()} hint${HINTS - hintsLeft() > 1 ? "s" : ""} used · not counted toward best scores</p>` : ""}
+    ${G.mode === "solo" && assisted() ? `<p style="text-align:center;font-size:13px">💡 ${HINTS - hintsLeft()} hint${HINTS - hintsLeft() > 1 ? "s" : ""} used · not counted towards best scores</p>` : ""}
     <div class="row"><button class="btn ghost" data-a="board">View board</button><button class="btn primary" data-a="again">${G.mode === "online" ? (G.rematch[G.seat] ? "Rematch asked" : G.rematch[1 - G.seat] ? "Accept rematch" : "Rematch") : "Play again"}</button></div>
     <button class="btn ghost" data-a="menu">Main menu</button>`);
   if (G.mode === "online" ? (G.resigned >= 0 ? G.resigned !== G.seat : !tie && ps[0].i === G.seat) : !tie && !ps[0].ai) sPlay(true);
@@ -1479,10 +1506,12 @@ function showLobby() {
     <p>Send them the link, or ask them to choose <b>Online → Join</b> and enter this code:</p>
     <div class="code-tiles">${[...G.code.toLowerCase()].map((c) => /[a-z]/.test(c) ? tileHTML(c) : `<div class="tile"><span class="ch">${c}</span></div>`).join("")}</div>
     <p class="thinking" style="text-align:center">Waiting for them to join</p>
-    <div class="row"><button class="btn ghost" data-a="cancel">Cancel</button><button class="btn primary" data-a="share">Share invite</button></div></div>`);
+    <div class="row"><button class="btn ghost" data-a="copy">Copy code</button><button class="btn primary" data-a="share">Share invite</button></div>
+    <button class="btn ghost" data-a="cancel">Cancel</button></div>`);
   s.onclick = (e) => {
     const a = e.target.closest("[data-a]"); if (!a) return;
     if (a.dataset.a === "share") shareInvite();
+    else if (a.dataset.a === "copy") { try { navigator.clipboard.writeText(G.code).then(() => toast("Code copied"), () => toast("Code " + G.code)); } catch { toast("Code " + G.code); } }
     else { store(ONLINE, null); toMenu(); }
   };
 }
@@ -1501,6 +1530,19 @@ fetch("/api/ping", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).
   if (join) setTimeout(() => $("#joinCode").focus(), 100);
 }).catch(() => {});
 syncMenu();
+
+document.addEventListener("keydown", (e) => {
+  if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  const layer = $("#layer"), open = layer.children.length > 0;
+  if (e.key === "Escape") {
+    if (open) { if (!layer.querySelector(".handoff, .lobby")) { e.preventDefault(); closeLayer(); } return; }
+    if (G && !$("#game").classList.contains("hidden") && pending.length) { e.preventDefault(); recallAll(); }
+    return;
+  }
+  if (open || !G || $("#game").classList.contains("hidden") || !humanTurn() || busy || handoffOpen) return;
+  if (e.key === "Enter" && pending.length) { e.preventDefault(); doPlay(); }
+  else if (e.key === "Backspace" && pending.length) { e.preventDefault(); recallTile(pending[pending.length - 1].id); }
+});
 
 window.__tc = { get G() { return G; }, newGame, render, doPlay, placeTile, aiTurn, net }; // test hook
 
