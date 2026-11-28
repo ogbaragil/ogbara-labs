@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f6f9fc">
-<title>Grow UP - Ogbara</title>
-<meta name="description" content="See your complete financial picture. Grow UP tracks your net worth, sets wealth goals, and turns your progress into a timeline. No spreadsheets, no bank logins, no stress - just a clear path toward financial independence.">
+<title>Grow UP: net worth tracker, no bank logins | Ogbara</title>
+<meta name="description" content="Track your net worth, goals and cashflow without connecting your bank. Grow UP is free to start, with no ads and no tracking. Pro is A$3.99/month with a 14-day free trial.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Ogbara">
-<meta property="og:title" content="Grow UP - Ogbara">
-<meta property="og:description" content="See your complete financial picture. Grow UP tracks your net worth, sets wealth goals, and turns your progress into a timeline. No spreadsheets, no bank logins, no stress - just a clear path toward financial independence.">
-<meta property="og:url" content="https://ogbara.com.au/growup">
+<meta property="og:title" content="Grow UP: track your net worth without your bank login">
+<meta property="og:description" content="Track your net worth, goals and cashflow without connecting your bank. Grow UP is free to start, with no ads and no tracking. Pro is A$3.99/month with a 14-day free trial.">
+<meta property="og:url" content="https://ogbara.com.au/growup/">
 <meta property="og:image" content="https://ogbara.com.au/icons/og-card.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -71,6 +71,48 @@ footer{border-top:1px solid var(--line); padding:34px 0 48px; display:flex; just
 @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important}.reveal{opacity:1;transform:none}}
 @media (max-width:920px){.hero-grid{grid-template-columns:1fr}.hero{min-height:auto; padding:48px 0 72px}.studio-card{max-width:620px}.principles{grid-template-columns:1fr}}
 @media (max-width:720px){.wrap{width:min(100% - 28px,1120px)}header{align-items:flex-start}nav{display:none}h1{font-size:clamp(42px,13vw,64px)}.metrics{grid-template-columns:1fr}.section{padding:68px 0}.final-card{padding:52px 20px}}
+/* --- Added: screenshots, pricing, FAQ, founder note --- */
+.hero-shot{display:grid; grid-template-columns:minmax(0,1fr); justify-items:center; padding:22px 22px 0}
+.phone{position:relative; width:min(270px,78%); aspect-ratio:589/1203; border-radius:34px; padding:9px; background:#0b2138; box-shadow:0 30px 70px rgba(11,33,56,.28),0 0 0 1px rgba(11,33,56,.2)}
+.phone img{display:block; width:100%; height:100%; object-fit:cover; object-position:top; border-radius:26px; background:var(--bg2)}
+.hero-shot .phone{margin-bottom:-60px}
+.hero-shot + .interface-body{position:relative; z-index:2; background:#fff; border-top:1px solid rgba(11,33,56,.1)}
+.lead strong{color:var(--ink); font-weight:700}
+.price-note{margin:16px 0 0; color:var(--faint); font-size:14px; font-weight:600}
+.price-note a{color:var(--muted); text-underline-offset:3px}
+.feature{display:flex; flex-direction:column}
+.feature .shot{margin-top:20px; border-radius:18px; overflow:hidden; border:1px solid var(--line); background:var(--bg2); aspect-ratio:589/640}
+.feature .shot img{display:block; width:100%; height:100%; object-fit:cover; object-position:top}
+.pricing{display:grid; grid-template-columns:repeat(2,1fr); gap:16px; max-width:900px}
+.plan{border:1px solid var(--line); border-radius:28px; padding:30px; background:rgba(255,255,255,.7)}
+.plan.pro{border-color:color-mix(in srgb,var(--accent) 45%,var(--line2)); background:radial-gradient(420px 240px at 80% 0%,color-mix(in srgb,var(--accent) 10%,transparent),transparent 70%),#fff; box-shadow:0 24px 70px rgba(12,138,93,.12)}
+.plan h3{font-size:24px; margin:10px 0 0}
+.plan .amount{font-family:var(--display); font-weight:800; font-size:44px; letter-spacing:-.04em; margin:14px 0 0; line-height:1}
+.plan .amount small{font-family:var(--body); font-size:15px; font-weight:600; color:var(--muted); letter-spacing:0}
+.plan .sub{color:var(--muted); margin:8px 0 0; font-size:15px}
+.plan ul{list-style:none; padding:0; margin:22px 0 0; display:grid; gap:9px}
+.plan li{display:flex; gap:10px; color:var(--ink); font-size:15px}
+.plan li::before{content:"\2713"; color:var(--accent); font-weight:800}
+.plan .btn{margin-top:26px; width:100%}
+.founder{display:grid; grid-template-columns:1fr 1fr; gap:48px; align-items:start}
+.founder blockquote{margin:0; font-family:var(--display); font-weight:600; font-size:clamp(22px,2.6vw,30px); line-height:1.25; letter-spacing:-.02em}
+.founder blockquote footer{display:block; border:0; padding:16px 0 0; font-family:var(--body); font-size:14px; font-weight:600; color:var(--faint)}
+.facts{display:grid; gap:12px}
+.fact{border:1px solid var(--line); border-radius:20px; padding:18px 20px; background:rgba(11,33,56,.035)}
+.fact b{display:block; font-family:var(--display); font-size:17px}
+.fact span{color:var(--muted); font-size:15px}
+.fact a,.faq a{color:var(--accent); text-underline-offset:3px}
+.faq{max-width:820px; display:grid; gap:12px}
+.faq details{border:1px solid var(--line); border-radius:20px; background:rgba(255,255,255,.7); padding:0 22px}
+.faq summary{cursor:pointer; list-style:none; padding:20px 0; font-family:var(--display); font-weight:600; font-size:18px; display:flex; justify-content:space-between; gap:16px}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+"; color:var(--accent); font-weight:800}
+.faq details[open] summary::after{content:"\2212"}
+.faq details p{margin:0 0 20px; color:var(--muted)}
+.disclaimer{margin:28px 0 0; color:var(--faint); font-size:13px; max-width:720px}
+@media (max-width:920px){.pricing{grid-template-columns:1fr}.founder{grid-template-columns:1fr; gap:28px}}
+@media (max-width:720px){.hero-shot .phone{width:min(240px,80%)}.plan{padding:24px}}
+
 </style>
 </head>
 <body>
@@ -96,40 +138,71 @@ footer{border-top:1px solid var(--line); padding:34px 0 48px; display:flex; just
   </span>
   <span class="brand-word">Ogbara<small>Independent software</small></span>
 </a>
-  <nav aria-label="Primary navigation"><a class="crumb" href="/#products">All products</a><a href="/#principles">Principles</a><a class="nav-cta" href="https://growup.ogbara.com.au" target="_blank" rel="noopener">Open app</a></nav>
+  <nav aria-label="Primary navigation"><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a><a class="nav-cta" href="https://growup.ogbara.com.au/?auth=signup" target="_blank" rel="noopener">Start free</a></nav>
 </header>
 <main id="main">
 <section class="hero"><div class="hero-grid"><div>
-  <span class="eyebrow">Money</span>
-  <h1>See your <em>complete financial picture</em>.</h1>
-  <p class="lead">Grow UP tracks your net worth, sets wealth goals, and turns your progress into a timeline. No spreadsheets, no bank logins, no stress - just a clear path toward financial independence.</p>
+  <span class="eyebrow">Grow UP &middot; Personal finance</span>
+  <h1>Track your net worth <em>without your bank login</em>.</h1>
+  <p class="lead">Grow UP brings your assets, debts, goals and cashflow into one calm dashboard, so you can see your wealth grow month by month and know when you'll hit your goals. <strong>You enter the numbers that matter. Nothing connects to your bank.</strong></p>
   <div class="cta-row">
-    <a class="btn primary" href="https://growup.ogbara.com.au" target="_blank" rel="noopener">Open app &#8599;</a>
-    <a class="btn secondary" href="/#products">Back to all products</a>
+    <a class="btn primary" href="https://growup.ogbara.com.au/?auth=signup" target="_blank" rel="noopener">Start free &#8599;</a>
+    <a class="btn secondary" href="https://growup.ogbara.com.au/?demo=1" target="_blank" rel="noopener">Try the demo</a>
   </div>
-  <div class="trust" aria-label="Studio commitments"><span><b>&#10003;</b> No ads</span><span><b>&#10003;</b> No tracking</span><span><b>&#10003;</b> Own your data</span><span><b>&#10003;</b> Offline first</span></div>
+  <p class="price-note">Free to start. Pro is A$3.99/month with a 14-day free trial. <a href="#pricing">See pricing</a></p>
+  <div class="trust" aria-label="Studio commitments"><span><b>&#10003;</b> No bank logins</span><span><b>&#10003;</b> No ads</span><span><b>&#10003;</b> No tracking</span><span><b>&#10003;</b> Works offline</span></div>
 </div>
-<aside class="studio-card spotlight reveal" aria-label="Grow UP preview"><div class="interface"><div class="window-top"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="win-label">growup.ogbara.com.au</span></div><div class="interface-body">
-<div class="code-line"><span class="code-label">01</span><span class="code-copy">Your net worth, <span>over time</span>.</span></div>
-<div class="code-line"><span class="code-label">02</span><span class="code-copy">Set goals and forecast them.</span></div>
-<div class="code-line"><span class="code-label">03</span><span class="code-copy">No spreadsheets. No bank logins.</span></div>
-<div class="code-line"><span class="code-label">04</span><span class="code-copy">Independence, quietly in sight.</span></div>
-<div class="metrics"><div class="metric"><strong>0</strong><small>bank logins</small></div><div class="metric"><strong>∞</strong><small>goals you can set</small></div><div class="metric"><strong>0</strong><small>ads, ever</small></div></div>
+<aside class="studio-card spotlight reveal" aria-label="Grow UP preview"><div class="interface"><div class="window-top"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="win-label">growup.ogbara.com.au</span></div>
+<div class="hero-shot"><div class="phone"><img src="/growup/screenshots/overview.jpeg" alt="Grow UP overview screen showing net worth and goal progress" width="589" height="1030" fetchpriority="high"></div></div>
+<div class="interface-body">
+<div class="metrics"><div class="metric"><strong>0</strong><small>bank logins needed</small></div><div class="metric"><strong>A$0</strong><small>to get started</small></div><div class="metric"><strong>0</strong><small>ads, ever</small></div></div>
 </div></div></aside></div></section>
 
-<section class="section" id="features"><div class="section-head reveal"><span class="kicker">What it does</span><h2>See your complete financial picture.</h2><p>Grow UP tracks your net worth, sets wealth goals, and turns your progress into a timeline. No spreadsheets, no bank logins, no stress - just a clear path toward financial independence.</p></div><div class="principles">
-<article class="principle reveal"><span class="num">01</span><h3>Net worth timeline</h3><p>Watch your complete financial picture build, one month at a time.</p></article>
-<article class="principle reveal"><span class="num">02</span><h3>Wealth goals</h3><p>Set targets, forecast progress, and see when you will reach them.</p></article>
-<article class="principle reveal"><span class="num">03</span><h3>Cashflow view</h3><p>Understand what comes in and goes out, with flexible frequencies.</p></article>
-<article class="principle reveal"><span class="num">04</span><h3>No bank logins</h3><p>You stay in control - nothing connects to your accounts.</p></article>
-<article class="principle reveal"><span class="num">05</span><h3>Milestone moments</h3><p>Quiet celebrations mark the progress that matters.</p></article>
-<article class="principle reveal"><span class="num">06</span><h3>Independence in sight</h3><p>Track the journey to financial independence without the noise.</p></article>
+<section class="section" id="features"><div class="section-head reveal"><span class="kicker">What it does</span><h2>One place for the numbers that build wealth.</h2><p>Not another budgeting feed. Spend ten minutes a month updating what you own and owe, and Grow UP shows what changed, where you're heading and when your goals land.</p></div><div class="principles">
+<article class="principle feature reveal"><span class="num">01</span><h3>Net worth over time</h3><p>Track assets and debts in one place and watch your net worth build, month by month.</p><div class="shot"><img src="/growup/screenshots/assets-1.jpeg" alt="Assets and debts screen with account balances" loading="lazy" width="589" height="1203"></div></article>
+<article class="principle feature reveal"><span class="num">02</span><h3>Goals with real dates</h3><p>Set a target and Grow UP forecasts when you'll reach it from your actual pace, not optimistic guesses.</p><div class="shot"><img src="/growup/screenshots/goals.jpeg" alt="Goals screen with progress cards and forecast dates" loading="lazy" width="589" height="1203"></div></article>
+<article class="principle feature reveal"><span class="num">03</span><h3>Cashflow you can read</h3><p>Weekly pay, monthly rent, yearly insurance. Enter money in and out at any frequency and see your real monthly surplus.</p><div class="shot"><img src="/growup/screenshots/cashflow.jpeg" alt="Cashflow screen showing recurring income and expenses" loading="lazy" width="589" height="1203"></div></article>
+<article class="principle reveal"><span class="num">04</span><h3>No bank logins</h3><p>Nothing connects to your accounts and nothing scrapes your transactions. You decide what goes in.</p></article>
+<article class="principle reveal"><span class="num">05</span><h3>See the long game</h3><p>The compound wealth calculator and timeline show what today's habits could be worth in 10 or 20 years.</p></article>
+<article class="principle reveal"><span class="num">06</span><h3>Financial independence goal</h3><p>Set a FIRE target and track how close your investments are to covering your living costs.</p></article>
 </div></section>
 
-<section class="final" id="open"><div class="final-card spotlight reveal"><span class="kicker" style="justify-content:center">Money</span><h2>Open Grow UP.</h2><p>See your complete financial picture. Runs in your browser, installs to your home screen, and works offline - with no ads and no tracking.</p><div class="cta-row"><a class="btn primary" href="https://growup.ogbara.com.au" target="_blank" rel="noopener">Open app &#8599;</a><a class="btn secondary" href="/#products">Explore other products</a></div></div></section>
-</main>
-<footer><p>&copy; <span id="year"></span> Ogbara &middot; Melbourne</p><p><a href="/">Home</a> &middot; <a href="/privacy">Privacy</a> &middot; <a href="/terms">Terms</a> &middot; <a href="mailto:hello@ogbara.com.au">hello@ogbara.com.au</a></p></footer>
+<section class="section" id="pricing"><div class="section-head reveal"><span class="kicker">Pricing</span><h2>Start free. Upgrade when the picture grows.</h2><p>The free plan is enough to see if Grow UP fits. Pro unlocks the full long-term system, and you can try it free for 14 days.</p></div>
+<div class="pricing">
+<article class="plan reveal"><span class="kicker">Start here</span><h3>Free</h3><p class="amount">A$0</p><p class="sub">Free forever, no card needed.</p>
+<ul><li>Up to 3 accounts</li><li>Up to 2 active goals</li><li>Up to 5 cashflow items</li><li>3 months of snapshot history</li><li>Works offline, installs to your home screen</li></ul>
+<a class="btn secondary" href="https://growup.ogbara.com.au/?auth=signup" target="_blank" rel="noopener">Start free</a></article>
+<article class="plan pro reveal"><span class="kicker">Full system</span><h3>Pro</h3><p class="amount">A$3.99 <small>/ month</small></p><p class="sub">Or A$39.99 a year (about A$3.33/month). 14-day free trial, cancel any time.</p>
+<ul><li>Unlimited accounts, goals and cashflow items</li><li>Full snapshot history</li><li>Wealth timeline and scenarios</li><li>Grow UP Insights</li><li>Compound wealth calculator</li><li>Financial independence (FIRE) goal</li><li>Email and push reminders</li><li>CSV export</li></ul>
+<a class="btn primary" href="https://growup.ogbara.com.au/?auth=signup" target="_blank" rel="noopener">Start 14-day free trial &#8599;</a></article>
+</div></section>
+
+<section class="section" id="about"><div class="founder">
+<div class="reveal"><span class="kicker">Who makes it</span>
+<blockquote>Made in Melbourne by an independent studio, for people who want the whole picture without handing their bank password to another app.<footer>Ogbara &middot; Independent software</footer></blockquote></div>
+<div class="facts reveal">
+<div class="fact"><b>Your data stays yours</b><span>Your numbers are stored on your device so the app works offline. Your account lets you back up and restore them.</span></div>
+<div class="fact"><b>Paid by subscribers, not advertisers</b><span>No ads, no tracking and no selling data. The Pro subscription is how Grow UP is funded.</span></div>
+<div class="fact"><b>A real person answers</b><span>Questions or feedback go straight to <a href="mailto:hello@ogbara.com.au">hello@ogbara.com.au</a>.</span></div>
+</div></div></section>
+
+<section class="section" id="faq"><div class="section-head reveal"><span class="kicker">FAQ</span><h2>Questions, answered.</h2></div>
+<div class="faq reveal">
+<details><summary>Do I need to connect my bank?</summary><p>No. Grow UP never asks for bank logins. You enter balances, goals and cashflow yourself, which takes a few minutes a month.</p></details>
+<details><summary>What does it cost?</summary><p>Grow UP is free to start. Pro is A$3.99 a month or A$39.99 a year, with a 14-day free trial. You can cancel any time.</p></details>
+<details><summary>What's the difference between Free and Pro?</summary><p>Free covers up to 3 accounts, 2 goals, 5 cashflow items and 3 months of history. Pro removes those limits and adds the wealth timeline, insights, the compound wealth calculator, the FIRE goal, reminders and CSV export.</p></details>
+<details><summary>Can I try it before signing up?</summary><p>Yes. The demo opens with realistic sample data, so you can explore accounts, goals, cashflow and projections without entering anything of your own.</p></details>
+<details><summary>Where is my data stored?</summary><p>On your device, so the app works offline. When you're signed in, your account lets you back up and restore it. See the <a href="/privacy">privacy policy</a> for the details.</p></details>
+<details><summary>Does it work on my phone?</summary><p>Yes. Grow UP runs in your browser and installs to your home screen like an app on iPhone, Android and desktop.</p></details>
 </div>
+<p class="disclaimer">Grow UP is a tracking and planning tool. Forecasts are estimates based on the numbers you enter and are not financial advice.</p>
+</section>
+
+<section class="final" id="open"><div class="final-card spotlight reveal"><span class="kicker" style="justify-content:center">Get started</span><h2>See where your money is heading.</h2><p>Free to start. No bank logins, no ads and no tracking. Runs in your browser, installs to your home screen and works offline.</p><div class="cta-row"><a class="btn primary" href="https://growup.ogbara.com.au/?auth=signup" target="_blank" rel="noopener">Start free &#8599;</a><a class="btn secondary" href="https://growup.ogbara.com.au/?demo=1" target="_blank" rel="noopener">Try the demo</a></div></div></section>
+</main>
+<footer><p>&copy; <span id="year"></span> Ogbara &middot; Melbourne</p><p><a href="/#products">All products</a> &middot; <a href="/privacy">Privacy</a> &middot; <a href="/terms">Terms</a> &middot; <a href="mailto:hello@ogbara.com.au">hello@ogbara.com.au</a></p></footer>
+</div>
+
 <script>
 document.getElementById("year").textContent = new Date().getFullYear();
 (() => {
