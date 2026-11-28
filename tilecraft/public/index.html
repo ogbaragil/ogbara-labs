@@ -824,6 +824,23 @@ addEventListener("resize", () => { if (zoom.z > 1) { zoom.z = 1; zoom.tx = zoom.
 
 // Pointer handling: drag from rack/board, or tap to select then tap a square.
 let drag = null;
+// The square a dragged tile will land on: the empty square under the floating tile's own centre
+// (it floats above the finger so you can see it), else the empty square under the finger itself.
+function dropTarget(x, y) {
+  const pts = [];
+  if (drag && drag.ghost) { const r = drag.ghost.getBoundingClientRect(); pts.push([r.left + r.width / 2, r.top + r.height / 2]); }
+  pts.push([x, y]);
+  for (const [px, py] of pts) {
+    const el = document.elementFromPoint(px, py), c = el && el.closest("#board .cell");
+    if (c && !G.board[+c.dataset.sq]) return c;
+  }
+  return null;
+}
+function setDropHighlight(c) {
+  if (drag.over && drag.over !== c) drag.over.classList.remove("drop");
+  drag.over = c;
+  if (c) c.classList.add("drop");
+}
 document.addEventListener("pointerdown", (e) => {
   const onView = e.target.closest("#boardview") && !e.target.closest(".zoom-out");
   if (onView && G) {
@@ -860,11 +877,7 @@ document.addEventListener("pointermove", (e) => {
     drag.el.classList.add("dragging");
   }
   drag.ghost.style.left = e.clientX + "px"; drag.ghost.style.top = e.clientY + "px";
-  const under = document.elementFromPoint(e.clientX, e.clientY - 24);
-  const c = under && under.closest(".cell");
-  if (drag.over && drag.over !== c) drag.over.classList.remove("drop");
-  drag.over = c && !G.board[+c.dataset.sq] ? c : null;
-  if (drag.over) drag.over.classList.add("drop");
+  setDropHighlight(dropTarget(e.clientX, e.clientY));
 });
 document.addEventListener("pointerup", (e) => {
   if (pan) {
@@ -879,6 +892,11 @@ document.addEventListener("pointerup", (e) => {
     return;
   }
   if (!drag) return;
+  // Re-check the target where the finger actually lifted; the last pointermove can lag behind it on touch screens.
+  if (drag.moved && drag.ghost) {
+    drag.ghost.style.left = e.clientX + "px"; drag.ghost.style.top = e.clientY + "px";
+    setDropHighlight(dropTarget(e.clientX, e.clientY));
+  }
   const d = drag; drag = null;
   if (d.ghost) { flipOverride = { id: d.id, rect: d.ghost.getBoundingClientRect() }; d.ghost.remove(); }
   if (d.over) d.over.classList.remove("drop");
@@ -1531,17 +1549,12 @@ fetch("/api/ping", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).
 }).catch(() => {});
 syncMenu();
 
+// Esc closes an open panel (not the pass-the-device screen or the online lobby). In-game keys
+// (Enter / Backspace / Esc to recall) are handled by the game's own keydown handler above.
 document.addEventListener("keydown", (e) => {
-  if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
-  const layer = $("#layer"), open = layer.children.length > 0;
-  if (e.key === "Escape") {
-    if (open) { if (!layer.querySelector(".handoff, .lobby")) { e.preventDefault(); closeLayer(); } return; }
-    if (G && !$("#game").classList.contains("hidden") && pending.length) { e.preventDefault(); recallAll(); }
-    return;
-  }
-  if (open || !G || $("#game").classList.contains("hidden") || !humanTurn() || busy || handoffOpen) return;
-  if (e.key === "Enter" && pending.length) { e.preventDefault(); doPlay(); }
-  else if (e.key === "Backspace" && pending.length) { e.preventDefault(); recallTile(pending[pending.length - 1].id); }
+  if (e.key !== "Escape" || (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName))) return;
+  const layer = $("#layer");
+  if (layer.children.length && !layer.querySelector(".handoff, .lobby")) { e.preventDefault(); closeLayer(); }
 });
 
 window.__tc = { get G() { return G; }, newGame, render, doPlay, placeTile, aiTurn, net }; // test hook
