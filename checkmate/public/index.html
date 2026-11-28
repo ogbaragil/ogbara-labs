@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-AU">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
@@ -23,9 +23,9 @@
   --display:"Bricolage Grotesque",system-ui,sans-serif; --body:"Albert Sans",system-ui,sans-serif;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{height:100%}
+html{height:100%;background:var(--bg2)}body{min-height:100%}
 body{margin:0;font-family:var(--body);color:var(--ink);user-select:none;-webkit-user-select:none;overscroll-behavior:none;
-  background:radial-gradient(900px 500px at 50% -10%,rgba(233,185,73,.12),transparent 60%),linear-gradient(180deg,var(--bg),var(--bg2));
+  background:radial-gradient(900px 500px at 50% -10%,rgba(233,185,73,.12),transparent 60%),linear-gradient(180deg,var(--bg),var(--bg2));background-attachment:fixed;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer}
 input{font-family:inherit}
@@ -78,7 +78,8 @@ svg.defs{position:absolute;width:0;height:0}
 .pcard{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:14px;background:var(--panel);border:1px solid var(--line);min-height:52px;transition:box-shadow .2s,border-color .2s}
 .pcard.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 8px 24px rgba(0,0,0,.3)}
 .pcard .sw{width:22px;height:22px;border-radius:7px;flex:none;box-shadow:inset 0 0 0 2px rgba(0,0,0,.35)}
-.pcard .sw.w{background:#fbf8ef}.pcard .sw.b{background:#24323e;box-shadow:inset 0 0 0 2px rgba(255,255,255,.25)}
+.pcard .sw.w,.pcard .sw.b{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:var(--light);box-shadow:inset 0 0 0 1px rgba(0,0,0,.25),0 2px 6px rgba(0,0,0,.25)}
+.pcard .sw .pc{width:26px;height:26px}
 .pcard .who{min-width:0;flex:1}
 .pcard .nm{font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pcard .nm small{font-weight:600;color:var(--faint);margin-left:6px}
@@ -197,6 +198,14 @@ svg.defs{position:absolute;width:0;height:0}
   .mlist span{padding:4px 8px;border-radius:8px;color:var(--muted)}
   .mlist span.cur{background:var(--panel2);color:var(--ink)}
 }
+@media (orientation:landscape) and (max-height:560px){
+  #game{max-width:none;height:100dvh;grid-template-columns:auto minmax(260px,420px);grid-template-rows:auto auto auto minmax(0,1fr);
+    justify-content:center;align-content:stretch;padding:6px 10px;gap:6px 16px}
+  .boardwrap{grid-column:1;grid-row:1 / 5;--s:calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+  #topCard{grid-column:2;grid-row:1}#botCard{grid-column:2;grid-row:2}.moves{grid-column:2;grid-row:3}.actions{grid-column:2;grid-row:4;align-self:end}
+  .pcard{min-height:44px;padding:6px 10px}
+  .side{display:none}
+}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -228,7 +237,7 @@ svg.defs{position:absolute;width:0;height:0}
 <!-- ================= MENU ================= -->
 <section id="menu">
   <div class="logo"><div class="row" id="logoRow"></div><h1>Check <em>Mate</em></h1></div>
-  <p class="tagline">Chess for one, two, or two devices.</p>
+  <p class="tagline">Proper chess — play the computer, a friend beside you, or a friend online.</p>
   <div class="card">
     <div class="seg" id="modeSeg">
       <button data-mode="solo" class="on">🤖 Solo</button>
@@ -259,7 +268,7 @@ svg.defs{position:absolute;width:0;height:0}
     <button class="btn ghost" id="rulesBtn">How to play</button>
   </div>
   <div class="stats" id="stats"></div>
-  <p class="foot">An <a href="https://ogbara.com.au/checkmate">Ogbara</a> game · no ads · works offline</p>
+  <p class="foot">An <a href="https://ogbara.com.au/checkmate">Ogbara</a> game · no ads · works offline<br><a href="https://ogbara.com.au/privacy" target="_blank" rel="noopener">Privacy</a> · <a href="https://ogbara.com.au/terms" target="_blank" rel="noopener">Terms</a></p>
 </section>
 
 <!-- ================= GAME ================= -->
@@ -539,10 +548,10 @@ function renderCard(el, color) {
   // Update each part only when it changes, so an animating captured-piece icon isn't replaced.
   if (el.dataset.color !== color) {
     el.dataset.color = color;
-    el.innerHTML = `<span class="sw ${color}"></span><div class="who"><div class="nm"></div><div class="caps"></div></div><span class="st"></span>`;
+    el.innerHTML = `<span class="sw ${color}">${pieceHTML(color === "w" ? "K" : "k")}</span><div class="who"><div class="nm"></div><div class="caps"></div></div><span class="st"></span>`;
   }
   const set = (sel, html) => { const n = el.querySelector(sel); if (n._html !== html) { n.innerHTML = html; n._html = html; } };
-  set(".nm", `${esc(name)}${you ? "<small>you</small>" : ""}`);
+  set(".nm", `${esc(name)}${you && name !== "You" ? "<small>you</small>" : ""}`);
   set(".caps", `${capturedBy(color).map((p) => pieceHTML(p)).join("")}${diff > 0 ? `<b>+${diff}</b>` : ""}`);
   set(".st", st);
 }
@@ -792,7 +801,8 @@ function recordStats() {
 /* ---------- sheets ---------- */
 function openLayer(html) {
   const l = $("#layer");
-  l.innerHTML = `<div class="overlay"><div class="sheet">${html}</div></div>`;
+  l.innerHTML = `<div class="overlay"><div class="sheet" role="dialog" aria-modal="true" tabindex="-1">${html}</div></div>`;
+  setTimeout(() => { const sh = l.querySelector(".sheet"); if (sh && !sh.contains(document.activeElement)) try { sh.focus({ preventScroll: true }); } catch {} }, 30);
   l.firstElementChild.addEventListener("click", (e) => { if (e.target === l.firstElementChild && !l.querySelector(".lobby,.promo")) closeLayer(); });
   return l.querySelector(".sheet");
 }
@@ -813,10 +823,11 @@ function showRules() {
       <li><b>Tap a piece</b> to see where it can go, then tap a dot. Or drag it.</li>
       <li>Each piece moves its own way: rooks in straight lines, bishops diagonally, the queen both, knights in an L that jumps over pieces, the king one square, pawns forward and capture diagonally.</li>
       <li>Put the enemy king in <b>check</b> so it can't escape: that's <b>checkmate</b> and you win.</li>
-      <li>Special moves are built in: <b>castling</b> (move the king two squares toward a rook), <b>en passant</b>, and <b>promotion</b> when a pawn reaches the far side.</li>
+      <li>Special moves are built in: <b>castling</b> (move the king two squares towards a rook), <b>en passant</b>, and <b>promotion</b> when a pawn reaches the far side.</li>
       <li>Draws happen by stalemate, threefold repetition, the fifty-move rule, not enough pieces to mate, or agreement.</li>
     </ol>
     <p><b>Solo:</b> Undo takes back your last move, and Hint shows a strong move. <b>Same device:</b> turn on "Turn the board" if you're facing each other.</p>
+    <p><b>Keyboard:</b> <b>Esc</b> cancels a selected piece or closes a panel.</p>
     <button class="btn primary" data-close>Got it</button>`);
   s.querySelector("[data-close]").onclick = closeLayer;
 }
@@ -999,8 +1010,11 @@ function showLobby() {
     <div class="code-tiles">${[...G.code].map((c) => `<b>${c}</b>`).join("")}</div>
     <p class="thinking" style="text-align:center">Waiting for them to join</p>
     <p style="text-align:center;font-size:13px">Colours are picked at random when they join.</p>
-    <div class="row"><button class="btn ghost" data-a="cancel">Cancel</button><button class="btn primary" data-a="share">Share invite</button></div></div>`);
-  s.onclick = (e) => { const a = e.target.closest("[data-a]"); if (!a) return; if (a.dataset.a === "share") shareInvite(); else { store(ONLINE, null); toMenu(); } };
+    <div class="row"><button class="btn ghost" data-a="copy">Copy code</button><button class="btn primary" data-a="share">Share invite</button></div>
+    <button class="btn ghost" data-a="cancel">Cancel</button></div>`);
+  s.onclick = (e) => { const a = e.target.closest("[data-a]"); if (!a) return; if (a.dataset.a === "share") shareInvite();
+    else if (a.dataset.a === "copy") { try { navigator.clipboard.writeText(G.code).then(() => toast("Code copied"), () => toast("Code " + G.code)); } catch { toast("Code " + G.code); } }
+    else { store(ONLINE, null); toMenu(); } };
 }
 
 fetch("/api/ping", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => {
@@ -1012,6 +1026,13 @@ fetch("/api/ping", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).
   if (join) setTimeout(() => $("#joinCode").focus(), 100);
 }).catch(() => {});
 syncMenu();
+
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName))) return;
+  const l = $("#layer");
+  if (l.children.length) { if (!l.querySelector(".lobby,.promo")) { e.preventDefault(); closeLayer(); } return; }
+  if (sel >= 0 && !$("#game").classList.contains("hidden")) { e.preventDefault(); selectSq(-1); }
+});
 
 window.__cm = { get G() { return G; }, get R() { return R; }, get b3() { return b3; }, get sel() { return sel; }, net, humanMove, newGame, render };
 if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});

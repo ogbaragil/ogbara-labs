@@ -1,5 +1,5 @@
 /* Check Mate service worker */
-const CACHE = "checkmate-v1";
+const CACHE = "checkmate-v2";
 const ASSETS = ["./","./manifest.webmanifest","./engine.js?v=1","./ai.js?v=1",
   "./icons/icon-192.png","./icons/icon-512.png","./icons/maskable-512.png",
   "./icons/apple-touch-icon.png","./icons/favicon-32.png"];
@@ -19,5 +19,5 @@ self.addEventListener("fetch",(e)=>{
   e.respondWith(caches.match(e.request).then(hit=>hit||fetch(e.request).then(res=>{
     if (res.ok && !res.redirected) { const copy=res.clone(); caches.open(CACHE).then(c=>c.put(e.request,copy)).catch(()=>{}); }
     return res;
-  }).catch(()=>caches.match("./"))));
+  }).catch(()=>Response.error()))); // never answer a failed script/image with the HTML shell
 });
