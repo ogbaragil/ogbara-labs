@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-AU">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b0e0d">
-<meta name="description" content="A retro tank-defence arcade game for phones. Guard the beacon, beat the Ironclad, build your own maps and play online co-op.">
+<meta name="description" content="A retro tank-defence arcade game for phones, solo or online co-op. Guard the beacon, beat the Ironclad, build your own maps and play online co-op.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Iron Squad">
@@ -33,14 +33,14 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);overf
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:10px 18px}
 #hud{grid-area:hud;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"sect btns" "stats stats";gap:8px 12px;align-items:center;font-family:var(--display);min-width:0}
 .hsect{grid-area:sect;display:flex;align-items:baseline;gap:8px;min-width:0;white-space:nowrap}
-.hsect b{font-size:9px;letter-spacing:.14em;color:var(--muted);font-weight:400}
+.hsect b{font-size:10px;letter-spacing:.14em;color:var(--muted);font-weight:400}
 #hStage{font-size:18px;line-height:1;color:var(--fg);font-variant-numeric:tabular-nums}
 #hMap{font-size:11px;letter-spacing:.1em;color:var(--cyan);overflow:hidden;text-overflow:ellipsis;min-width:0}
 .hbtns{grid-area:btns;display:flex;gap:8px;align-items:center}
 .hstats{grid-area:stats;display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));background:var(--panel);border:1px solid var(--line);border-radius:6px;padding-block:7px;min-width:0}
 .stat{display:flex;flex-direction:column;gap:5px;padding-inline:10px;border-left:1px solid var(--line);min-width:0}
 .stat:first-child{border-left:0}
-.stat b{font-size:8px;letter-spacing:.14em;color:var(--muted);font-weight:400;line-height:1}
+.stat b{font-size:9px;letter-spacing:.14em;color:var(--muted);font-weight:400;line-height:1}
 .stat span{display:block;font-size:15px;line-height:15px;height:15px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #score{color:var(--amber)}
 .stat .rank{display:flex;gap:4px;align-items:center;overflow:visible}
@@ -55,14 +55,14 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);overf
 #overlay{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;background:rgba(9,12,11,.9);box-sizing:border-box;padding-block:max(22px,calc(env(safe-area-inset-top,0px) + 14px)) max(84px,calc(env(safe-area-inset-bottom,0px) + 76px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 #overlay[hidden]{display:none!important}
 .card{display:flex;flex-direction:column;gap:12px;max-width:420px;width:100%;margin:auto}
-.eyebrow{font-family:var(--display);font-size:9px;letter-spacing:.16em;color:var(--cyan);margin:0}
+.eyebrow{font-family:var(--display);font-size:11px;line-height:1.5;letter-spacing:.16em;color:var(--cyan);margin:0}
 .card h1,.card h2{font-family:var(--display);font-weight:700;margin:0;color:var(--amber);text-shadow:3px 3px 0 var(--amber-d);text-wrap:balance;line-height:.9}
 .card h1{font-size:clamp(34px,13vw,52px)}
 .card h2{font-size:clamp(22px,8vw,30px)}
-.card p{margin:0;font-size:13px;line-height:1.4;color:var(--fg)}
-.card .muted{color:var(--muted);font-size:12px}
+.card p{margin:0;font-size:14px;line-height:1.45;color:var(--fg)}
+.card .muted{color:var(--muted);font-size:13px}
 .legend{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 8px;margin:0;padding:0;list-style:none}
-.legend li{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted)}
+.legend li{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted)}
 .legend canvas{width:18px;height:18px;image-rendering:pixelated;flex:none}
 .tally{display:grid;grid-template-columns:auto 1fr auto auto;gap:5px 10px;align-items:center;font-family:var(--display);font-size:12px}
 .tally .chip{width:10px;height:10px}
@@ -74,9 +74,9 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);overf
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .row .btn{flex:1}
 .pick{display:flex;flex-direction:column;gap:6px}
-.pick b{font-family:var(--display);font-size:9px;letter-spacing:.14em;color:var(--muted);font-weight:400}
-.sectors{display:flex;flex-wrap:wrap;gap:5px;max-height:100px;overflow-y:auto}
-.sec{font-family:var(--display);font-size:13px;width:34px;height:34px;padding:0;border-radius:4px;border:1px solid var(--line);background:var(--panel);color:var(--fg);cursor:pointer;font-variant-numeric:tabular-nums}
+.pick b{font-family:var(--display);font-size:10px;letter-spacing:.14em;color:var(--muted);font-weight:400}
+.sectors{display:flex;flex-wrap:wrap;gap:6px;max-height:110px;overflow-y:auto}
+.sec{font-family:var(--display);font-size:14px;width:44px;height:44px;padding:0;border-radius:4px;border:1px solid var(--line);background:var(--panel);color:var(--fg);cursor:pointer;font-variant-numeric:tabular-nums}
 .sec.on{background:var(--cyan);border-color:var(--cyan);color:#06201c}
 .sec:disabled{color:var(--line);cursor:default}
 #pad{grid-area:pad;justify-self:start;align-self:center;width:var(--padsz);height:var(--padsz);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:3px;touch-action:none}
@@ -128,19 +128,19 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);overf
 .urow{display:flex;align-items:center;gap:10px;padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:5px}
 .uinfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
 .uinfo b{font-family:var(--display);font-size:12px;font-weight:400}
-.uinfo .muted{font-size:11px}
+.uinfo .muted{font-size:12px}
 .pips{display:flex;gap:3px}.pips i{width:12px;height:4px;background:var(--line);display:block}.pips i.on{background:var(--cyan)}
 .ubuy{flex:none;min-width:64px;font-size:12px;padding:8px 6px 6px}
 .mapcode{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;word-break:break-all;background:var(--panel);border:1px dashed var(--line);border-radius:4px;padding:8px;user-select:text;-webkit-user-select:text}
 .mapin{width:100%;box-sizing:border-box;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:16px;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:8px;resize:none;user-select:text;-webkit-user-select:text}
 .mapin:focus{outline:2px solid var(--amber);outline-offset:1px}
-.sec{height:40px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.sec{height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
 .maps{display:flex;flex-direction:column;gap:8px}
 .mrow{display:flex;align-items:center;gap:8px;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:5px;min-width:0}
 .mthumb{width:52px;height:52px;flex:none;image-rendering:pixelated;border:1px solid var(--line)}
 .minfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .minfo b{font-family:var(--display);font-size:12px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.minfo .muted{font-size:11px}
+.minfo .muted{font-size:12px}
 .mbtns{display:flex;gap:4px;flex:none}
 .mbtns .ubuy{min-width:0;padding:8px 7px 6px;font-size:11px}
 .namein{width:100%;box-sizing:border-box;font-family:var(--body);font-size:16px;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:8px;user-select:text;-webkit-user-select:text}
@@ -165,9 +165,9 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);overf
 .stick-float::after{content:"TOUCH AND DRAG";position:absolute;inset:0;display:grid;place-items:center;font-family:var(--display);font-size:10px;letter-spacing:.14em;color:var(--muted);border:1px dashed var(--line);border-radius:10px;pointer-events:none}
 .stick-float.active::after{opacity:0}
 .opt{display:flex;flex-direction:column;gap:5px}
-.opt>b{font-family:var(--display);font-size:9px;letter-spacing:.14em;color:var(--muted);font-weight:400}
+.opt>b{font-family:var(--display);font-size:10px;letter-spacing:.14em;color:var(--muted);font-weight:400}
 .seg{display:flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
-.segb{flex:1;font-family:var(--display);font-size:12px;padding:9px 4px 7px;background:var(--panel);color:var(--fg);border:0;border-left:1px solid var(--line);cursor:pointer}
+.segb{flex:1;min-height:42px;font-family:var(--display);font-size:12px;padding:9px 4px 7px;background:var(--panel);color:var(--fg);border:0;border-left:1px solid var(--line);cursor:pointer}
 .segb:first-child{border-left:0}
 .segb.on{background:var(--amber);color:#1b1306}
 @media (orientation:landscape){
@@ -182,19 +182,66 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);overf
   #hud{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"sect stats btns"}
   .hsect{flex-direction:column;align-items:flex-start;gap:4px}
   #hMap{display:none}
+  .stat{padding-inline:7px}.stat span{font-size:14px}
+  .hstats{grid-template-columns:minmax(0,1.3fr) repeat(3,minmax(46px,1fr))}
   .stick-fixed #stickBase,#app.lefty .stick-fixed #stickBase{left:50%;right:auto;margin-left:calc(var(--padsz) / -2)}
 }
 @media (hover:hover) and (pointer:fine){
   #pad,#fireWrap,#stickZone{display:none}
   .keys{display:block}
 }
-#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 12px);transform:translateX(-50%);z-index:30;pointer-events:none;background:var(--panel);border:1px solid var(--line);color:var(--fg);font-family:var(--display);font-size:11px;padding:6px 10px;border-radius:4px;white-space:nowrap;max-width:88%;overflow:hidden;text-overflow:ellipsis}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 12px);transform:translateX(-50%);z-index:30;pointer-events:none;background:var(--panel);border:1px solid var(--line);color:var(--fg);font-family:var(--display);font-size:12px;padding:8px 12px;border-radius:6px;white-space:nowrap;max-width:88%;box-shadow:0 8px 20px rgba(0,0,0,.5);overflow:hidden;text-overflow:ellipsis}
 .btn:disabled{opacity:.4;cursor:default}
 .code{font-family:var(--display);font-size:clamp(34px,12vw,48px);letter-spacing:.18em;text-indent:.18em;text-align:center;background:var(--panel);border:1px dashed var(--line);border-radius:4px;padding:8px 0 4px;user-select:text;-webkit-user-select:text;font-variant-numeric:tabular-nums}
 .codein{font-family:var(--display);font-size:28px;letter-spacing:.3em;text-indent:.3em;text-transform:uppercase;text-align:center;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:8px;width:100%;box-sizing:border-box;user-select:text;-webkit-user-select:text}
 .codein:focus{outline:2px solid var(--amber);outline-offset:1px}
 .you{display:inline-block;width:9px;height:9px;margin-right:6px;vertical-align:0}
 @media (prefers-reduced-motion:reduce){.btn:active,#fire.on{transform:none}}
+
+/* ---- revamp: title hub, menu tiles, field guide, coaching, co-op code ---- */
+.card.title{gap:11px}
+.card.title h1{font-size:clamp(30px,11vw,46px)}
+.card .lede{font-size:15px;color:var(--fg);opacity:.92}
+.prog{display:flex;flex-wrap:wrap;gap:6px}
+.prog span{font-size:12px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 11px}
+.prog b{font-family:var(--display);font-weight:400;color:var(--amber);margin-right:4px;font-size:13px}
+.btn.big{font-size:19px;padding:15px 16px 13px;border-bottom-width:5px}
+.menu{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mtile{display:flex;align-items:center;gap:10px;min-height:54px;padding:8px 10px;text-align:left;background:var(--panel);border:1px solid var(--line);border-bottom:3px solid var(--line);border-radius:6px;color:var(--fg);cursor:pointer;font-family:var(--body);min-width:0}
+.mtile:active{transform:translateY(2px);border-bottom-width:1px}
+.mtile:disabled{opacity:.45;cursor:default;transform:none}
+.mtile .mi{flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:6px;background:#0e1211;color:var(--amber);border:1px solid var(--line)}
+.mtile .mi svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:square}
+.mtile .mt{min-width:0;display:flex;flex-direction:column;gap:3px}
+.mtile b{font-family:var(--display);font-weight:400;font-size:13px;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mtile small{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btn.choice{display:flex;align-items:center;gap:12px;text-align:left;font-family:var(--body);letter-spacing:0;padding:14px 14px 12px}
+.btn.choice.ghost{color:var(--fg)}
+.btn.choice b{display:block;font-family:var(--display);font-weight:400;font-size:15px;letter-spacing:.05em}
+.btn.choice small{display:block;margin-top:3px;font-size:13px;line-height:1.35;opacity:.85}
+.btn.choice .you{flex:none;width:16px;height:16px;margin:0;box-shadow:0 0 0 2px #1b1306}
+.code.boxes{display:flex;justify-content:center;gap:8px;background:none;border:0;padding:0;text-indent:0;letter-spacing:0}
+.code.boxes span{width:58px;height:68px;display:grid;place-items:center;background:var(--panel);border:1px solid var(--line);border-bottom:4px solid var(--amber-d);border-radius:6px;color:var(--amber);font-size:34px}
+.netdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px;background:var(--muted)}
+.netdot.ok{background:var(--cyan)}.netdot.wait{background:var(--amber);animation:blink 1.2s steps(2) infinite}.netdot.err{background:var(--red)}
+@keyframes blink{50%{opacity:.25}}
+.gsec{display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
+.gsec>b{font-family:var(--display);font-weight:400;font-size:11px;letter-spacing:.14em;color:var(--cyan)}
+.glist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
+.glist li{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.4;color:var(--muted)}
+.glist li b{color:var(--fg);font-weight:600}
+.glist canvas{width:22px;height:22px;flex:none;image-rendering:pixelated;margin-top:1px}
+.glist .chip{width:14px;height:14px;flex:none;margin-top:3px}
+.glist .pts{margin-left:auto;flex:none;font-family:var(--display);font-size:11px;color:var(--amber);padding-top:2px}
+.fine{font-size:12px;color:var(--muted);text-align:center}
+.fine a{color:inherit}
+#coach{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:15;width:max-content;max-width:calc(100% - 20px);pointer-events:none;
+  background:rgba(13,17,16,.94);border:1px solid var(--amber-d);border-radius:8px;padding:9px 13px;box-shadow:0 10px 24px rgba(0,0,0,.55);
+  font-size:13px;line-height:1.45;color:var(--fg);text-align:center;animation:coachIn .35s ease-out}
+#coach b{font-family:var(--display);font-weight:400;color:var(--amber);font-size:12px;letter-spacing:.06em}
+@keyframes coachIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+@media (prefers-reduced-motion:reduce){#coach,.netdot.wait{animation:none}}
+@media (max-width:360px){.mtile{gap:8px;padding:8px}.mtile .mi{width:30px;height:30px}.mtile .mi svg{width:17px;height:17px}.mtile b{font-size:11px;letter-spacing:.02em}.mtile small{font-size:11px}}
 </style>
 <style>html,body{margin:0}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}</style>
 </head>
@@ -214,7 +261,7 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);overf
       <div class="stat"><b>RANK</b><span class="rank" id="hRank"><i></i><i></i><i></i></span></div>
     </div>
   </header>
-  <div id="stage"><div id="screen"><canvas id="cv" width="300" height="300"></canvas><div id="overlay"></div><div id="moreFade" hidden></div><button id="moreHint" hidden aria-label="Scroll down for more">More ↓</button><div id="toast" role="status" hidden></div></div></div>
+  <div id="stage"><div id="screen"><canvas id="cv" width="300" height="300"></canvas><div id="overlay"></div><div id="moreFade" hidden></div><button id="moreHint" hidden aria-label="Scroll down for more">More ↓</button><div id="toast" role="status" hidden></div><div id="coach" hidden role="status"></div></div></div>
   <div id="pad" aria-label="Direction pad">
     <div class="pb" id="pu"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 6l7 9H5z"/></svg></div>
     <div class="pb" id="pl"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 12l9-7v14z"/></svg></div>
@@ -412,7 +459,7 @@ try{best=+localStorage.getItem('brickfront-best')||0;unlocked=+localStorage.getI
 function saveProgress(){try{localStorage.setItem('brickfront-unlocked',unlocked);localStorage.setItem('brickfront-start',startSel)}catch(e){}}
 function recordBest(sc){if(sc>best){best=sc;try{localStorage.setItem('brickfront-best',best)}catch(e){}return true}return false}
 const me=()=>mode==='guest'?1:0;
-const ctl={type:'dpad',side:'left',size:'m',auto:false,vib:true,gfx:'full',crt:false,music:true};
+const ctl={type:'dpad',side:'left',size:'m',auto:false,vib:true,gfx:'full',crt:false,music:true,sound:true};
 try{const o=JSON.parse(localStorage.getItem('brickfront-controls')||'{}');for(const k in ctl)if(k in o&&typeof o[k]===typeof ctl[k])ctl[k]=o[k]}catch(e){}
 function saveCtl(){try{localStorage.setItem('brickfront-controls',JSON.stringify(ctl))}catch(e){}}
 
@@ -1123,20 +1170,56 @@ function picker(){if(unlocked<1)return '';let h='';for(let i=0;i<=unlocked+1;i++
  return `<div class="pick"><b>START AT SECTOR · <span id="pickName">${MAPS[startSel%MAPS.length].name.toUpperCase()}</span></b><div class="sectors">${h}</div></div>`}
 const startLabel=()=>startSel?'Start at sector '+(startSel+1):'Start';
 function backdrop(){playMode='normal';level=startSel;coop=false;score=0;lives=[99,99];loadLevel(null);introT=0;demoOn=true}
-function titleCard(){return `<div class="card"><p class="eyebrow">TANK DEFENSE · 20 FOES PER SECTOR</p><h1>IRON<br>SQUAD</h1>
- <p>Guard the beacon at the bottom of the map. Bricks break, steel holds, water stops tanks and trees hide them. Shoot the flashing red tanks to drop power-ups. Destroy tanks in quick succession for up to ×5 points.</p>
- <ul class="legend">${POWERS.map(p=>`<li><canvas data-p="${p}" width="32" height="32"></canvas>${POWER_NAMES[p]}</li>`).join('')}</ul>
- ${picker()}<button class="btn" data-act="start">${startLabel()}</button>
- <div class="row"><button class="btn ghost" data-act="daily">Daily challenge</button><button class="btn ghost" data-act="shop">Workshop</button></div>
- ${netAvailable?`<div class="row"><button class="btn ghost" data-act="host">Host co-op</button><button class="btn ghost" data-act="join">Join co-op</button></div>`:''}
- <div class="row"><button class="btn ghost" data-act="editor">Map editor</button><button class="btn ghost" data-act="controls">Controls</button></div>
- ${best?`<p class="muted">Best score ${best.toLocaleString()}</p>`:''}</div>`}
+const MICO={coop:'<svg viewBox="0 0 24 24"><rect x="2.5" y="10" width="8" height="8"/><rect x="13.5" y="10" width="8" height="8"/><path d="M6.5 10V5M17.5 10V5"/></svg>',
+ daily:'<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>',
+ shop:'<svg viewBox="0 0 24 24"><path d="M14.5 5.5a4.5 4.5 0 0 0-5.3 5.8L3.5 17l3.5 3.5 5.7-5.7a4.5 4.5 0 0 0 5.8-5.3l-2.8 2.8-2.9-.6-.6-2.9z"/></svg>',
+ editor:'<svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/></svg>',
+ guide:'<svg viewBox="0 0 24 24"><path d="M5 4h9l5 5v11H5z"/><path d="M14 4v5h5M8.5 13h7M8.5 16.5h7"/></svg>',
+ settings:'<svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h4M12 17h8"/><rect x="13" y="5" width="4" height="4"/><rect x="8" y="15" width="4" height="4"/></svg>'};
+function mtile(act,ico,label,sub,dis){return `<button class="mtile" data-act="${act}"${dis?' disabled':''}><span class="mi" aria-hidden="true">${MICO[ico]}</span><span class="mt"><b>${label}</b><small>${sub}</small></span></button>`}
+const totalStars=()=>Object.values(stars).reduce((a,n)=>a+(n|0),0);
+function titleCard(){const D=getDaily(),ts=totalStars();
+ return `<div class="card title"><p class="eyebrow">TANK DEFENCE · SOLO OR CO-OP</p><h1>IRON<br>SQUAD</h1>
+ <p class="lede">Guard the beacon. Twenty tanks a sector, ten sectors, one Ironclad.</p>
+ ${best||ts||prof.cr?`<div class="prog">${best?`<span><b>${best.toLocaleString()}</b>best score</span>`:''}${ts?`<span><b>${ts}</b>stars</span>`:''}${prof.cr?`<span><b>${prof.cr.toLocaleString()}</b>credits</span>`:''}</div>`:''}
+ ${picker()}<button class="btn big" data-act="start">${startLabel()}</button>
+ <div class="menu">${mtile('coop','coop','Co-op',netAvailable?'With a friend':'Needs a connection',!netAvailable)}${mtile('daily','daily','Daily',esc(D.twist.name))}${mtile('shop','shop','Workshop',prof.cr.toLocaleString()+' credits')}${mtile('editor','editor','Map editor',myMaps.length?myMaps.length+' saved':'Build your own')}${mtile('guide','guide','Field guide','Power-ups & tanks')}${mtile('controls','settings','Settings','Controls & sound')}</div></div>`}
+function coopCard(){return `<div class="card"><p class="eyebrow">ONLINE CO-OP</p><h2>TWO PHONES</h2>
+ <p>Team up with a friend on another phone. One of you hosts and picks the sector; the other joins with a four-letter code. You share the score and guard the beacon together.</p>
+ <button class="btn choice" data-act="host"><span class="you" style="background:${PCOL[0][0]}"></span><span><b>HOST A GAME</b><small>You drive the gold tank and get a code to share.</small></span></button>
+ <button class="btn ghost choice" data-act="join"><span class="you" style="background:${PCOL[1][0]}"></span><span><b>JOIN A GAME</b><small>Enter the code from your friend's screen. You drive the pink tank.</small></span></button>
+ <button class="btn ghost" data-act="title">Back</button></div>`}
+const POWER_DESC={star:'Ranks your tank up: faster shells, then two at a time, then shells that break steel.',shield:'Ten seconds of invulnerability.',freeze:'Every enemy stops dead for eight seconds.',bomb:'Destroys every enemy on the field and dents the Ironclad.',fort:'Turns the beacon walls to steel for sixteen seconds.',life:'One more tank in reserve.',rico:'For fifteen seconds your shells bounce off steel and the edge of the map.',spread:'Fire three shells at once for fifteen seconds.',mine:'Three mines to drop behind you. Tap MINE, or press M.',turbo:'Drive half again as fast for twelve seconds.',drone:'A little drone orbits you and shoots nearby tanks.'};
+const KIND_DESC=['Slow and steady.','Fast. Gets to the beacon quickly.','Long-range, fast shells.','Armoured. Takes four hits.','The boss. Hit it from behind for the most damage.'];
+function guideCard(){return `<div class="card"><p class="eyebrow">FIELD GUIDE</p><h2>HOW TO PLAY</h2>
+ <p>Guard the glowing <b>beacon</b> at the bottom of the map. If it's hit, the game is over. Destroy all the enemy tanks to clear the sector.</p>
+ <div class="gsec"><b>THE GROUND</b><ul class="glist">
+  <li><span class="chip" style="background:#a8492a"></span><span><b>Brick</b> breaks when shot.</span></li>
+  <li><span class="chip" style="background:#7a8691"></span><span><b>Steel</b> holds, unless you're at top rank.</span></li>
+  <li><span class="chip" style="background:#1a4f8a"></span><span><b>Water</b> stops tanks but not shells.</span></li>
+  <li><span class="chip" style="background:#2b6a26"></span><span><b>Trees</b> hide tanks underneath.</span></li>
+  <li><span class="chip" style="background:#6fa3b8"></span><span><b>Ice</b> makes you slide.</span></li>
+  <li><span class="chip" style="background:#b8322a"></span><span><b>Barrels</b> explode, taking out walls and tanks nearby.</span></li>
+  <li><span class="chip" style="background:#b48cff"></span><span><b>Teleport pads</b> come in pairs. Drive in, pop out the other side.</span></li></ul></div>
+ <div class="gsec"><b>POWER-UPS</b><p class="muted">Shoot a flashing red tank to drop one. Each is worth 500 points.</p><ul class="glist">${POWERS.map(p=>`<li><canvas data-p="${p}" width="32" height="32"></canvas><span><b>${POWER_NAMES[p]}.</b> ${POWER_DESC[p]}</span></li>`).join('')}</ul></div>
+ <div class="gsec"><b>ENEMY TANKS</b><ul class="glist">${KINDS.map((K,i)=>`<li><span class="chip" style="background:${K.col}"></span><span><b>${K.name}.</b> ${KIND_DESC[i]}</span><span class="pts">${K.pts.toLocaleString()}</span></li>`).join('')}</ul>
+  <p class="muted">Destroy tanks in quick succession for up to ×5 points. Reach ×5 and your tank ranks up.</p></div>
+ <div class="gsec"><b>STARS</b><ul class="glist"><li><span>★</span><span>Lose no tanks.</span></li><li><span>★</span><span>Keep the beacon walls untouched.</span></li><li><span>★</span><span>Beat the par time (2:30, or 3:00 against the Ironclad).</span></li></ul>
+  <p class="muted">Stars and points earn credits for the Workshop. Clear two sectors in a row without losing a tank for a bonus tank.</p></div>
+ <p class="fine">Made by <a href="https://ogbara.com.au" target="_blank" rel="noopener">Ogbara Labs</a> · <a href="https://ogbara.com.au/privacy" target="_blank" rel="noopener">Privacy</a> · <a href="https://ogbara.com.au/terms" target="_blank" rel="noopener">Terms</a></p>
+ <button class="btn" data-act="ctldone">Got it</button></div>`}
+/* One-time coaching on a player's very first game */
+const coachEl=document.getElementById('coach');let coachT=0;
+function coach(){let done=false;try{done=localStorage.getItem('ironsquad-coached')==='1'}catch(e){}if(done)return;
+ const touch=!(window.matchMedia&&matchMedia('(hover:hover) and (pointer:fine)').matches);
+ coachEl.innerHTML=touch?`<b>${ctl.type==='dpad'?'D-PAD':'STICK'}</b> drive &nbsp;·&nbsp; <b>${ctl.auto?'AUTO':'FIRE'}</b> ${ctl.auto?'fires for you':'shoot'} &nbsp;·&nbsp; protect the ◆ beacon`:`<b>ARROWS/WASD</b> drive · <b>SPACE</b> fire · <b>P</b> pause · protect the ◆ beacon`;
+ coachEl.hidden=false;clearTimeout(coachT);coachT=setTimeout(()=>{coachEl.hidden=true},7000);try{localStorage.setItem('ironsquad-coached','1')}catch(e){}}
 function titleScreen(){leaveNet();mode='solo';coop=false;state='title';setEditUI(false);playMode='normal';backdrop();show(titleCard())}
 function newGame(at,pm){initAudio();SFX.start();playMode=pm||'normal';if(playMode==='daily')daily=getDaily();
  coop=playMode==='normal'&&mode==='host'&&!!net&&net.peer;score=0;
  const glass=playMode==='daily'&&daily.twist.id==='glass';lives=glass?[0,0]:[3+(prof.up.spare|0),3+(cleanUp(remoteUp).spare|0)];
  level=at==null?(playMode==='normal'?startSel:0):at;remote={d:null,f:false,m:false};evq=[];flawless=0;
- setEditUI(false);loadLevel(null);state='play';introT=1.8;hide();wake();hostScreen('play',null,true)}
+ setEditUI(false);loadLevel(null);state='play';introT=1.8;hide();wake();hostScreen('play',null,true);if(playMode!=='custom')setTimeout(coach,1900)}
 function nextLevel(){level++;loadLevel(players);state='play';introT=1.8;hide();hostScreen('play',null,true)}
 function clearData(){const k=KINDS.map((_,i)=>kills[0][i]+kills[1][i]);return{level,name:MAPS[level%MAPS.length].name.toUpperCase(),k,coop,p:kills.map(a=>a.reduce((s,n)=>s+n,0))}}
 const STAR=on=>`<svg class="star${on?' on':''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 21l1.6-7L2 9.2l7.1-.6z"/></svg>`;
@@ -1207,18 +1290,18 @@ function doJoin(){const el=document.getElementById('codeIn');if(el)joinCode=clea
  initAudio();lobbyStatus='Connecting…';setStatus();connect('guest',joinCode)}
 function setStatus(){const el=document.getElementById('netStatus');if(el)el.textContent=lobbyStatus}
 function hostCard(){const peer=net&&net.peer;return `<div class="card"><p class="eyebrow">CO-OP · ${youChip(0)}YOU ARE PLAYER 1</p><h2>HOST</h2>
- <div class="code" aria-label="Game code">${net?net.code:'····'}</div>
- <p>On the other phone, open this game, tap Join co-op and enter this code.</p>
- <button class="btn ghost" data-act="invite"${net?'':' disabled'}>Share invite link</button>
- <p class="muted" id="netStatus" role="status">${esc(lobbyStatus)}</p>${picker()}
+ <div class="code boxes" aria-label="Game code ${net?net.code.split('').join(' '):'not ready yet'}">${(net?net.code:'····').split('').map(c=>`<span>${c}</span>`).join('')}</div>
+ <p>On the other phone, open Iron Squad, tap <b>Co-op</b> → <b>Join a game</b> and enter this code. Or send them the invite link.</p>
+ <div class="row"><button class="btn ghost" data-act="invite"${net?'':' disabled'}>Send invite</button><button class="btn ghost" data-act="copyjoin"${net?'':' disabled'}>Copy code</button></div>
+ <p class="muted" role="status"><span class="netdot ${peer?'ok':/Could not/.test(lobbyStatus)?'err':'wait'}"></span><span id="netStatus">${esc(lobbyStatus)}</span></p>${picker()}
  <div class="row"><button class="btn" data-act="hoststart"${peer?' data-focus':' disabled'}>${peer?startLabel():'Start'}</button><button class="btn ghost" data-act="title">Cancel</button></div></div>`}
 function joinCard(){return `<div class="card"><p class="eyebrow">CO-OP · ${youChip(1)}YOU ARE PLAYER 2</p><h2>JOIN</h2>
- <label class="muted" for="codeIn">Game code from the host's screen</label>
+ <label class="muted" for="codeIn">The four-letter code on your friend's screen</label>
  <input id="codeIn" class="codein" maxlength="4" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" value="${joinCode}" data-focus>
  <p class="muted" id="netStatus" role="status">${esc(lobbyStatus)}</p>
- <div class="row"><button class="btn" data-act="dojoin">Join</button><button class="btn ghost" data-act="title">Back</button></div></div>`}
+ <div class="row"><button class="btn" data-act="dojoin">Join</button><button class="btn ghost" data-act="coopback">Back</button></div></div>`}
 function guestWaitCard(){return `<div class="card"><p class="eyebrow">CO-OP · ${youChip(1)}YOU ARE PLAYER 2</p><h2>READY</h2>
- <p>Connected to game ${esc(net?net.code:joinCode)}. Waiting for the host to start.</p><p class="muted">You drive the pink tank. The host picks the sector.</p>
+ <p class="muted" role="status"><span class="netdot ok"></span>Connected to game ${esc(net?net.code:joinCode)}</p><p>Waiting for the host to start. You drive the <b style="color:${PCOL[1][0]}">pink tank</b>; the host picks the sector.</p>
  <div class="row"><button class="btn ghost" data-act="title">Leave</button></div></div>`}
 function showLobby(){if(state!=='lobby')return;if(ctlReturn){ctlReturn.lobby=true;return}show(lobbyRole==='host'?hostCard():(mode==='guest'?guestWaitCard():joinCard()))}
 function hostGone(msg){leaveNet();mode='solo';coop=false;state='gone';
@@ -1292,7 +1375,7 @@ function applySnap(m){
   else if(k==='f')runFx(String(ev[1]),+ev[2],+ev[3],+ev[4])}
 }
 function onScreen(m){const d=m.d||{};
- if(m.k==='play'){if(m.fresh){if(state==='lobby'||state==='over')SFX.start();enemies=[];bullets=[];booms=[];pops=[];players=[];powerup=null;mines=[];resetFx();skipCrack=true}state='play';if(ctlReturn)ctlReturn.html=null;else hide();wake()}
+ if(m.k==='play'){if(m.fresh){if(state==='lobby'||state==='over')SFX.start();enemies=[];bullets=[];booms=[];pops=[];players=[];powerup=null;mines=[];resetFx();skipCrack=true}state='play';if(ctlReturn)ctlReturn.html=null;else hide();wake();if(m.fresh)setTimeout(coach,1900)}
  else if(m.k==='clear'){state='clear';if(d.level+1>unlocked){unlocked=d.level+1;saveProgress()}if(Array.isArray(d.st))saveStars(d.level,d.st.filter(Boolean).length);addCredits(d.cr);showScreen(clearCard(d,false));starChime(d)}
  else if(m.k==='over'){state='over';SFX.over();addCredits(d.cr);showScreen(overCard(d,false,recordBest(d.score)))}
  else if(m.k==='pause'){state='paused';showScreen(pauseCard(d,false))}
@@ -1408,7 +1491,7 @@ function loadCard(){return `<div class="card"><p class="eyebrow">MAP EDITOR</p><
 /* ---------- controls settings ---------- */
 const TYPE_HINT={dpad:'Four buttons. Slide your thumb between them to turn.',stick:'A thumbstick that stays in one place. Push it the way you want to drive.',float:'Put your thumb down anywhere on your side and the stick appears under it.'};
 function seg(k,opts){return `<div class="seg" role="group">${opts.map(([v,l])=>`<button class="segb${ctl[k]===v?' on':''}" data-act="ctl" data-k="${k}" data-v="${v}" aria-pressed="${ctl[k]===v}">${l}</button>`).join('')}</div>`}
-function controlsCard(){return `<div class="card"><p class="eyebrow">SETTINGS</p><h2>CONTROLS</h2>
+function controlsCard(){return `<div class="card"><p class="eyebrow">CONTROLS · DISPLAY · SOUND</p><h2>SETTINGS</h2>
  <div class="opt"><b>MOVE WITH</b>${seg('type',[['dpad','D-pad'],['stick','Stick'],['float','Floating']])}<p class="muted">${TYPE_HINT[ctl.type]}</p></div>
  <div class="opt"><b>STICK SIDE</b>${seg('side',[['left','Left'],['right','Right']])}</div>
  <div class="opt"><b>SIZE</b>${seg('size',[['s','Small'],['m','Medium'],['l','Large']])}</div>
@@ -1416,6 +1499,7 @@ function controlsCard(){return `<div class="card"><p class="eyebrow">SETTINGS</p
  <div class="opt"><b>VIBRATION</b>${seg('vib',[[true,'On'],[false,'Off']])}<p class="muted">Works on Android phones. iPhones don't allow it.</p></div>
  <div class="opt"><b>GRAPHICS</b>${seg('gfx',[['full','Full'],['simple','Simple']])}<p class="muted">Simple turns off particles, glow and screen shake. Use it if an older phone feels slow.</p></div>
  <div class="opt"><b>RETRO SCREEN</b>${seg('crt',[[false,'Off'],[true,'On']])}</div>
+ <div class="opt"><b>SOUND</b>${seg('sound',[[true,'On'],[false,'Off']])}<p class="muted">Same as the speaker button at the top.</p></div>
  <div class="opt"><b>MUSIC</b>${seg('music',[[true,'On'],[false,'Off']])}</div>
  <button class="btn" data-act="ctldone">Done</button></div>`}
 function openPanel(fn){if(state==='play'){if(mode==='guest')send({t:'pause'});else pause()}
@@ -1475,10 +1559,14 @@ overlay.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!
  else if(a==='next')nextLevel();
  else if(a==='resume'){mode==='guest'?send({t:'resume'}):resume()}
  else if(a==='title')titleScreen();
+ else if(a==='coopback'){titleScreen();show(coopCard())}
  else if(a==='quit'){const at=+(b.dataset.armed||0);if(Date.now()-at<3000){const pm=playMode;titleScreen();if(pm==='custom')show(mapsCard())}else{b.dataset.armed=Date.now();b.textContent='Tap again';setTimeout(()=>{if(b.isConnected){b.textContent='Quit';b.dataset.armed=0}},3000)}}
  else if(a==='controls')openControls();
  else if(a==='ctldone')closeControls();
- else if(a==='ctl'){const v=b.dataset.v,k=b.dataset.k;ctl[k]=v==='true'?true:v==='false'?false:v;saveCtl();applyCtl();const st=overlay.scrollTop;show(controlsCard(),true);overlay.scrollTop=st}
+ else if(a==='ctl'){const v=b.dataset.v,k=b.dataset.k;ctl[k]=v==='true'?true:v==='false'?false:v;saveCtl();applyCtl();if(k==='sound'){muted=!ctl.sound;paintMute();if(!muted)initAudio()}const st=overlay.scrollTop;show(controlsCard(),true);overlay.scrollTop=st}
+ else if(a==='coop')show(coopCard());
+ else if(a==='guide')openPanel(guideCard);
+ else if(a==='copyjoin'&&net){try{navigator.clipboard.writeText(net.code).then(()=>toast('Code copied'),()=>toast('Code '+net.code))}catch(_){toast('Code '+net.code)}}
  else if(a==='host')hostLobby();
  else if(a==='join')joinLobby('');
  else if(a==='dojoin')doJoin();
@@ -1489,7 +1577,9 @@ overlay.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!
 overlay.addEventListener('input',e=>{if(e.target.id==='mapName'){const m=getMapById(e.target.dataset.id);if(m){m.name=e.target.value.trim().slice(0,24)||'Untitled';saveMaps()}return}if(e.target.id==='codeIn'){const v=cleanCode(e.target.value);if(v!==e.target.value)e.target.value=v;joinCode=v}});
 document.getElementById('pauseBtn').addEventListener('click',togglePause);
 const muteBtn=document.getElementById('muteBtn');
-muteBtn.addEventListener('click',()=>{muted=!muted;document.getElementById('waves').style.opacity=muted?.15:1;muteBtn.setAttribute('aria-label',muted?'Unmute sound':'Mute sound');if(!muted)initAudio()});
+function paintMute(){document.getElementById('waves').style.opacity=muted?.15:1;muteBtn.setAttribute('aria-label',muted?'Unmute sound':'Mute sound')}
+muted=ctl.sound===false;paintMute();
+muteBtn.addEventListener('click',()=>{muted=!muted;ctl.sound=!muted;saveCtl();paintMute();if(!muted)initAudio();toast(muted?'Sound off':'Sound on')});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(mode==='guest'){if(state==='play')send({t:'pause'})}else pause()}else if(state==='play'||state==='paused')wake()});
 function wake(){try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}}
 addEventListener('pointerdown',()=>{if(ac&&ac.state==='suspended')ac.resume()});
