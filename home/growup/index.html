@@ -11,7 +11,10 @@
 <meta property="og:title" content="Grow UP: track your net worth without your bank login">
 <meta property="og:description" content="Track your net worth, goals and cashflow without connecting your bank. Grow UP is free to start, with no ads and no tracking. Pro is A$3.99/month with a 14-day free trial.">
 <meta property="og:url" content="https://ogbara.com.au/growup/">
-<meta property="og:image" content="https://ogbara.com.au/icons/og-card.png">
+<meta property="og:image" content="https://ogbara.com.au/growup/screenshots/og-growup.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:image" content="https://ogbara.com.au/growup/screenshots/og-growup.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22a%22%20x1%3D%228%22%20y1%3D%228%22%20x2%3D%2256%22%20y2%3D%2256%22%3E%3Cstop%20stop-color%3D%22%230E3A5A%22/%3E%3Cstop%20offset%3D%22.45%22%20stop-color%3D%22%231F8ED8%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%233CC6A0%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2216%22%20fill%3D%22%23071628%22/%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2223%22%20fill%3D%22none%22%20stroke%3D%22url%28%23a%29%22%20stroke-width%3D%228%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%22108%2036%22%20transform%3D%22rotate%28-38%2032%2032%29%22/%3E%3Cpath%20d%3D%22M11%2042C22%2034%2032%2025%2046%2013%22%20fill%3D%22none%22%20stroke%3D%22%2339C88F%22%20stroke-width%3D%228%22%20stroke-linecap%3D%22round%22/%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2212%22%20r%3D%226%22%20fill%3D%22%2339C88F%22/%3E%3C/svg%3E" type="image/svg+xml">
@@ -73,6 +76,8 @@ footer{border-top:1px solid var(--line); padding:34px 0 48px; display:flex; just
 @media (max-width:720px){.wrap{width:min(100% - 28px,1120px)}header{align-items:flex-start}nav{display:none}h1{font-size:clamp(42px,13vw,64px)}.metrics{grid-template-columns:1fr}.section{padding:68px 0}.final-card{padding:52px 20px}}
 /* --- Added: screenshots, pricing, FAQ, founder note --- */
 .hero-shot{display:grid; grid-template-columns:minmax(0,1fr); justify-items:center; padding:22px 22px 0}
+.hero-art{display:block;width:100%;height:auto;border-radius:18px}
+.hero-shot{padding:16px 16px 0}
 .phone{position:relative; width:min(270px,78%); aspect-ratio:589/1203; border-radius:34px; padding:9px; background:#0b2138; box-shadow:0 30px 70px rgba(11,33,56,.28),0 0 0 1px rgba(11,33,56,.2)}
 .phone img{display:block; width:100%; height:100%; object-fit:cover; object-position:top; border-radius:26px; background:var(--bg2)}
 .hero-shot .phone{margin-bottom:-60px}
@@ -159,17 +164,17 @@ footer{border-top:1px solid var(--line); padding:34px 0 48px; display:flex; just
   <div class="trust" aria-label="Studio commitments"><span><b>&#10003;</b> No bank logins</span><span><b>&#10003;</b> No ads</span><span><b>&#10003;</b> No tracking</span><span><b>&#10003;</b> Works offline</span></div>
 </div>
 <aside class="studio-card spotlight reveal" aria-label="Grow UP preview"><div class="interface"><div class="window-top"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="win-label">growupapp.app</span></div>
-<div class="hero-shot"><div class="phone"><img src="/growup/screenshots/overview.jpeg" alt="Grow UP overview screen showing net worth and goal progress" width="589" height="1030" fetchpriority="high"></div></div>
+<div class="hero-shot"><img class="hero-art" src="/growup/screenshots/hero-composite.jpg" alt="Grow UP Overview and Goals screens" width="1200" height="1360" fetchpriority="high"></div>
 <div class="interface-body">
 <div class="metrics"><div class="metric"><strong>0</strong><small>bank logins needed</small></div><div class="metric"><strong>A$0</strong><small>to get started</small></div><div class="metric"><strong>0</strong><small>ads, ever</small></div></div>
 </div></div></aside></div></section>
 
 <section class="section" id="features"><div class="section-head reveal"><span class="kicker">What it does</span><h2>One place for the numbers that build wealth.</h2><p>Not another budgeting feed. Spend ten minutes a month updating what you own and owe, and Grow UP shows what changed, where you're heading and when your goals land.</p></div><div class="principles">
-<article class="principle feature reveal"><span class="num">01</span><h3>Net worth over time</h3><p>Track assets and debts in one place and watch your net worth build, month by month.</p><div class="shot"><img src="/growup/screenshots/assets-1.jpeg" alt="Assets and debts screen with account balances" loading="lazy" width="589" height="1203"></div></article>
-<article class="principle feature reveal"><span class="num">02</span><h3>Goals with real dates</h3><p>Set a target and Grow UP forecasts when you'll reach it from your actual pace, not optimistic guesses.</p><div class="shot"><img src="/growup/screenshots/goals.jpeg" alt="Goals screen with progress cards and forecast dates" loading="lazy" width="589" height="1203"></div></article>
-<article class="principle feature reveal"><span class="num">03</span><h3>Cashflow you can read</h3><p>Weekly pay, monthly rent, yearly insurance. Enter money in and out at any frequency and see your real monthly surplus.</p><div class="shot"><img src="/growup/screenshots/cashflow.jpeg" alt="Cashflow screen showing recurring income and expenses" loading="lazy" width="589" height="1203"></div></article>
+<article class="principle feature reveal"><span class="num">01</span><h3>Net worth over time</h3><p>Track assets and debts in one place and watch your net worth build, month by month.</p><div class="shot"><img src="/growup/screenshots/feature-01-net-worth.jpg" alt="Assets and debts screen with account balances" loading="lazy" width="589" height="640"></div></article>
+<article class="principle feature reveal"><span class="num">02</span><h3>Goals with real dates</h3><p>Set a target and Grow UP forecasts when you'll reach it from your actual pace, not optimistic guesses.</p><div class="shot"><img src="/growup/screenshots/feature-02-goals.jpg" alt="Goals screen with progress cards and forecast dates" loading="lazy" width="589" height="640"></div></article>
+<article class="principle feature reveal"><span class="num">03</span><h3>Cashflow you can read</h3><p>Weekly pay, monthly rent, yearly insurance. Enter money in and out at any frequency and see your real monthly surplus.</p><div class="shot"><img src="/growup/screenshots/feature-03-cashflow.jpg" alt="Cashflow screen showing recurring income and expenses" loading="lazy" width="589" height="640"></div></article>
 <article class="principle reveal"><span class="num">04</span><h3>No bank logins</h3><p>Nothing connects to your accounts and nothing scrapes your transactions. You decide what goes in.</p></article>
-<article class="principle reveal"><span class="num">05</span><h3>See the long game</h3><p>The compound wealth calculator and timeline show what today's habits could be worth in 10 or 20 years.</p><div class="shot"><img src="/growup/screenshots/compound.jpeg" alt="Compound wealth calculator showing a long-term projection" loading="lazy" width="589" height="1203"></div></article>
+<article class="principle reveal"><span class="num">05</span><h3>See the long game</h3><p>The compound wealth calculator and timeline show what today's habits could be worth in 10 or 20 years.</p><div class="shot"><img src="/growup/screenshots/feature-05-long-game.jpg" alt="Compound wealth calculator showing a long-term projection" loading="lazy" width="589" height="640"></div></article>
 <article class="principle reveal"><span class="num">06</span><h3>Financial independence goal</h3><p>Set a FIRE target and track how close your investments are to covering your living costs.</p></article>
 </div></section>
 
