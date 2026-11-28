@@ -1,347 +1,495 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-AU">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
-<meta name="theme-color" content="#1e0a16">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2b0f20">
+<meta name="description" content="Couples Snakes &amp; Ladders — the classic board game redesigned for two, with love quests along the way.">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Couples S&L">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Couples S&amp;L">
 <title>Couples Snakes &amp; Ladders</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;0,700;1,500;1,600;1,700&family=Nunito+Sans:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,600;0,700;1,500;1,600;1,700&family=Nunito+Sans:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <style>
   :root{
-    --bg:#1c0913; --bg2:#2b0f20;
-    --ink:#fdeef4; --muted:#caa0b6; --faint:#9a7088;
-    --line:rgba(255,222,237,.10); --line2:rgba(255,222,237,.16);
+    --bg:#1d0a15; --bg2:#2b0f20;
+    --ink:#fdeef4; --muted:#d6b0c4; --faint:#a98299;
+    --line:rgba(255,222,237,.10); --line2:rgba(255,222,237,.18);
     --rose:#ff8fb1; --rose-deep:#f25287; --rose-hot:#ff5d96; --plum:#b07ddb; --plum-deep:#8a52c8;
-    --gold:#ffd27d; --mint:#8de0b9;
+    --gold:#ffd27d; --mint:#8de0b9; --danger:#ff8a8a;
     --p1:#ff5d8f; --p2:#9b6be0;
-    --board:#fdf2f7; --tile-alt:#f6dceb; --num:#9a5f7c;
-    --wood:#bd8550; --wood-dk:#a06d3c; --wood-rung:#d59c64;
-    --snake:#e85d86; --snake-dk:#cf3f6e;
-    --panel:rgba(64,24,50,.55); --panel-edge:rgba(255,160,200,.16);
-    --display:"Lora", Georgia, serif; --body:"Nunito Sans", system-ui, sans-serif;
+    --tile:#fff8f5; --tile-alt:#fbe7ef; --num:#a0647f;
+    --panel:rgba(70,26,55,.55); --panel-solid:#3d1532; --panel-edge:rgba(255,160,200,.18);
+    --display:"Lora", Georgia, "Times New Roman", serif; --body:"Nunito Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+    --dock-h:118px;
+    --ease-spring:cubic-bezier(.34,1.4,.64,1);
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
-  html{height:100%;}
-  body{margin:0; font-family:var(--body); color:var(--ink); min-height:100dvh; user-select:none;
+  html{height:100%; background:var(--bg);}
+  body{margin:0; font-family:var(--body); color:var(--ink); min-height:100dvh; user-select:none; -webkit-user-select:none;
+       touch-action:manipulation; overscroll-behavior:none;
        background:
-         radial-gradient(120% 70% at 50% -8%, rgba(242,82,135,.20), transparent 55%),
-         radial-gradient(90% 60% at 110% 30%, rgba(176,125,219,.16), transparent 55%),
-         radial-gradient(90% 60% at -10% 60%, rgba(255,143,177,.12), transparent 55%),
-         linear-gradient(180deg, var(--bg2), var(--bg) 60%, #160710);
-       padding-top:env(safe-area-inset-top);
-       padding-bottom:calc(150px + env(safe-area-inset-bottom));}
-  button,input{font-family:inherit;} button{cursor:pointer; border:none; color:inherit; background:none;}
-  .wrap{width:100%; max-width:560px; margin:0 auto; padding:16px 14px 8px; display:flex; flex-direction:column; gap:14px;}
+         radial-gradient(120% 60% at 50% -10%, rgba(242,82,135,.22), transparent 60%),
+         radial-gradient(80% 50% at 115% 35%, rgba(176,125,219,.14), transparent 60%),
+         radial-gradient(80% 50% at -15% 70%, rgba(255,143,177,.10), transparent 60%),
+         linear-gradient(180deg, var(--bg2), var(--bg) 62%, #14060e);
+       background-attachment:fixed;}
+  button,input{font-family:inherit; font-size:inherit;}
+  button{cursor:pointer; border:none; color:inherit; background:none; padding:0;}
+  input{user-select:text; -webkit-user-select:text;}
+  :focus-visible{outline:2.5px solid var(--gold); outline-offset:2px;}
+  .sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap;}
+  svg.i{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round;}
 
-  /* ---------- Header ---------- */
-  header{display:grid; grid-template-columns:48px 1fr auto; align-items:center; gap:8px; padding:2px 2px 0;}
-  .round-btn{width:48px; height:48px; border-radius:16px; display:grid; place-items:center;
+  /* ---------- App frame ---------- */
+  .app{width:100%; max-width:560px; margin:0 auto; display:flex; flex-direction:column; gap:10px;
+    padding:calc(var(--safe-t) + 10px) 14px calc(var(--dock-h) + var(--safe-b) + 14px);}
+  body.is-remote .app{padding-top:calc(var(--safe-t) + 58px);}
+
+  header.top{display:grid; grid-template-columns:44px 1fr auto; align-items:center; gap:8px;}
+  .round-btn{width:44px; height:44px; border-radius:14px; display:grid; place-items:center; color:var(--rose);
     background:linear-gradient(160deg, rgba(90,38,70,.9), rgba(58,22,46,.85));
-    border:1px solid var(--panel-edge); box-shadow:0 6px 18px rgba(15,4,12,.5), inset 0 1px 0 rgba(255,200,222,.12);
-    color:var(--rose);}
-  .round-btn:active{transform:scale(.94);}
-  .icon-btns{display:flex; gap:9px; justify-self:end;}
-  .icon-btns .round-btn{font-size:19px;}
-  .burger{display:flex; flex-direction:column; gap:4px;}
-  .burger i{display:block; width:18px; height:2.4px; border-radius:2px; background:var(--rose);}
-  .title{text-align:center; line-height:1; padding:0 2px;}
-  .title .l1{font-family:var(--display); font-style:italic; font-weight:700; color:#fff;
-    font-size:clamp(22px,6.6vw,30px); display:block; letter-spacing:.3px;
-    text-shadow:0 2px 14px rgba(242,82,135,.35);}
-  .title .l2{font-family:var(--display); font-style:italic; font-weight:700;
-    font-size:clamp(20px,6vw,27px); display:block; margin-top:-2px;
-    background:linear-gradient(90deg,var(--rose),var(--rose-deep)); -webkit-background-clip:text; background-clip:text; color:transparent;}
-  .title .sub{display:block; margin-top:5px; color:var(--muted); font-size:clamp(10px,2.9vw,13px); font-weight:600; white-space:nowrap;}
-  .title .l1::before, .title .l1::after{content:"❥"; color:var(--rose-deep); font-size:.5em; vertical-align:.45em; opacity:.7; margin:0 .22em;}
+    border:1px solid var(--panel-edge); box-shadow:0 6px 16px rgba(15,4,12,.45), inset 0 1px 0 rgba(255,200,222,.12);
+    transition:transform .12s ease, opacity .2s ease;}
+  .round-btn:active{transform:scale(.93);}
+  .round-btn.off{color:var(--faint);}
+  .icon-btns{display:flex; gap:8px; justify-self:end;}
+  .brand{text-align:center; line-height:1; min-width:0;}
+  .brand .b1{display:block; font-family:var(--display); font-style:italic; font-weight:700; color:#fff;
+    font-size:clamp(22px,6.4vw,28px); letter-spacing:.2px; text-shadow:0 2px 14px rgba(242,82,135,.35);}
+  .brand .b2{display:block; margin-top:4px; font-size:clamp(9.5px,2.6vw,11px); font-weight:900; letter-spacing:2.6px;
+    text-transform:uppercase; color:var(--rose); white-space:nowrap;}
 
-  /* ---------- Board (hero) ---------- */
-  .board-outer{position:relative; width:100%;}
-  .board{position:relative; width:100%; aspect-ratio:1; background:
-      linear-gradient(180deg,#fff7fb,var(--board)); border-radius:22px; overflow:hidden;
-      display:grid; grid-template-columns:repeat(10,1fr); grid-template-rows:repeat(10,1fr);
-      box-shadow:0 22px 50px rgba(15,4,12,.6), 0 0 0 1px rgba(255,160,200,.18), inset 0 0 0 6px rgba(255,255,255,.55);}
-  .tile{position:relative;}
+  /* ---------- Board ---------- */
+  .board-outer{position:relative; width:min(100%, calc(100dvh - var(--safe-t) - var(--safe-b) - 318px)); min-width:260px;
+    aspect-ratio:1; margin:0 auto; border-radius:22px; padding:6px;
+    background:linear-gradient(160deg, rgba(255,214,231,.9), rgba(236,190,214,.85));
+    box-shadow:0 22px 48px rgba(12,3,10,.6), 0 0 0 1px rgba(255,170,205,.35);}
+  .board{position:relative; width:100%; height:100%; border-radius:17px; overflow:hidden; background:var(--tile);
+    display:grid; grid-template-columns:repeat(10,1fr); grid-template-rows:repeat(10,1fr);}
+  .tile{position:relative; background:var(--tile);}
   .tile.alt{background:var(--tile-alt);}
-  .tile.qt{background:radial-gradient(circle at 50% 56%, rgba(255,93,143,.30), rgba(255,143,177,.10) 68%, transparent 78%);}
-  .tile .num{position:absolute; top:3px; left:4px; font-size:clamp(7px,1.7vw,11px); font-weight:800; color:var(--num); line-height:1;}
-  .tile .love{position:absolute; inset:0; display:grid; place-items:center; font-size:clamp(13px,3.4vw,22px); line-height:1;
-    filter:drop-shadow(0 0 6px rgba(255,93,143,.7)) drop-shadow(0 2px 2px rgba(170,30,80,.4));}
-  .tile.t100{background:linear-gradient(135deg,#ffd9e9,#f3d4ff);}
-  .tile.t100::after{content:"💖"; position:absolute; inset:0; display:grid; place-items:center; font-size:clamp(14px,3.6vw,24px);
-    filter:drop-shadow(0 0 7px rgba(255,93,143,.7));}
-  .tile.t100 .num{color:#9a3a66;}
-  svg.art{position:absolute; inset:0; width:100%; height:100%; pointer-events:none; filter:drop-shadow(0 1px 1.5px rgba(120,50,40,.3));}
-  .snake-head{position:absolute; width:3.8%; height:3.8%; font-size:clamp(11px,3.1vw,20px); line-height:1;
-    display:grid; place-items:center; pointer-events:none; z-index:4;
-    filter:drop-shadow(0 1px 2px rgba(150,20,70,.45));}
+  .tile .num{position:absolute; top:6%; left:8%; z-index:3; font-size:clamp(7.5px,1.75vw,11px); font-weight:800; color:var(--num); line-height:1;
+    text-shadow:0 0 2px var(--tile), 0 0 3px var(--tile), 0 0 4px var(--tile);}
+  .tile.alt .num{text-shadow:0 0 2px var(--tile-alt), 0 0 3px var(--tile-alt), 0 0 4px var(--tile-alt);}
+  .tile.qt{background:radial-gradient(circle at 50% 56%, rgba(255,93,143,.26), rgba(255,143,177,.10) 60%, transparent 74%), var(--tile);}
+  .tile.qt.alt{background:radial-gradient(circle at 50% 56%, rgba(255,93,143,.26), rgba(255,143,177,.10) 60%, transparent 74%), var(--tile-alt);}
+  .tile .love{position:absolute; left:22%; top:28%; width:56%; height:56%; fill:var(--rose-hot);
+    filter:drop-shadow(0 0 4px rgba(255,93,143,.6));}
+  .tile.t100{background:linear-gradient(135deg,#ffe3a6,#ffc4dc);}
+  .tile.t100 .num{color:#8f3a5f; text-shadow:none;}
+  .tile.t100 .love{fill:#f25287; left:18%; top:24%; width:64%; height:64%; animation:beat 2.4s ease-in-out infinite;}
+  @keyframes beat{0%,100%{transform:scale(1)}12%{transform:scale(1.12)}24%{transform:scale(1)}36%{transform:scale(1.08)}}
+  .tile.t1 .start{position:absolute; left:0; right:0; bottom:8%; text-align:center; z-index:3; font-size:clamp(6px,1.45vw,9px);
+    font-weight:900; letter-spacing:.6px; text-transform:uppercase; color:var(--num);}
+  svg.art{position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:2;
+    filter:drop-shadow(0 1.2px 1.2px rgba(90,30,50,.32));}
 
-  /* Pawns rendered as map-pins — face/photo lives in the bulb */
-  .pawn{position:absolute; width:9%; height:12.5%; transition:left .12s linear, top .12s linear; z-index:6;}
+  /* Pawns live on their own layer so they never get clipped by the board's rounded edge */
+  .pawn-layer{position:absolute; inset:6px; pointer-events:none; z-index:5;}
+  .pawn{position:absolute; width:9%; height:12.5%; transition:left .13s ease-out, top .13s ease-out, opacity .3s ease, transform .3s ease;}
+  .pawn.free{transition:none;}
   .pawn .pin{position:absolute; left:0; right:0; top:0; bottom:18%; border-radius:50%;
     background:#fff; border:2.5px solid; display:grid; place-items:center;
-    filter:drop-shadow(0 4px 4px rgba(20,6,15,.4));}
+    filter:drop-shadow(0 4px 4px rgba(20,6,15,.4)); transition:box-shadow .3s ease;}
   .pawn .tip{position:absolute; left:50%; bottom:6%; transform:translateX(-50%); width:0; height:0; z-index:-1;
     border-left:6px solid transparent; border-right:6px solid transparent; border-top:13px solid #fff;}
   .pawn.p1 .pin{border-color:var(--p1);} .pawn.p2 .pin{border-color:var(--p2);}
   .pawn.p1 .tip{border-top-color:var(--p1);} .pawn.p2 .tip{border-top-color:var(--p2);}
-  .pin-face{display:grid; place-items:center; width:82%; height:82%; border-radius:50%; overflow:hidden;
+  .pin-face{display:grid; place-items:center; width:84%; height:84%; border-radius:50%; overflow:hidden;
     font-size:clamp(11px,2.9vw,18px); line-height:1;}
   .pin-face img{width:100%; height:100%; object-fit:cover;}
-  .pawn.active .pin{box-shadow:0 0 0 3px rgba(255,210,125,.7), 0 4px 9px rgba(20,6,15,.45);}
-  .pawn.hop{animation:hopArc .14s ease-out;}
-  @keyframes hopArc{0%{margin-top:0}45%{margin-top:-3%}100%{margin-top:0}}
-  .pawn.climb .pin{box-shadow:0 0 0 4px rgba(255,210,125,.85), 0 0 18px rgba(255,210,125,.8);}
-  .pawn.climb{animation:climbPulse .35s ease-in-out infinite;}
-  @keyframes climbPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.25)}}
-  .pawn.slide{animation:slideShake .18s linear infinite; filter:saturate(1.5) hue-rotate(-12deg);}
-  @keyframes slideShake{0%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}100%{transform:rotate(-6deg)}}
+  .pawn.active{z-index:2;}
+  .pawn.active .pin{box-shadow:0 0 0 3px rgba(255,210,125,.85), 0 0 14px rgba(255,210,125,.55);}
+  .pawn.home{opacity:.55; transform:scale(.82);}
+  .pawn.hop .pin{animation:hopArc .13s ease-out;}
+  @keyframes hopArc{0%{transform:translateY(0)}45%{transform:translateY(-22%)}100%{transform:translateY(0)}}
+  .pawn.climb .pin{box-shadow:0 0 0 4px rgba(255,210,125,.9), 0 0 20px rgba(255,210,125,.85);}
+  .pawn.slide .pin{animation:wiggle .2s linear infinite;}
+  @keyframes wiggle{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
 
-  /* ---------- Status pills ---------- */
-  .pills{display:flex; gap:9px; align-items:stretch;}
-  .spill{flex:1; min-width:0; display:flex; align-items:center; justify-content:center; gap:7px; text-align:center;
-    padding:11px 10px; border-radius:16px; background:var(--panel); border:1px solid var(--panel-edge);
-    box-shadow:inset 0 1px 0 rgba(255,200,222,.08), 0 6px 16px rgba(15,4,12,.35);
-    font-size:13px; font-weight:700; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
-  .spill .ic{color:var(--rose); font-size:14px; flex:none;}
-  .spill#upPill{color:#ffdfeb;}
-  .spill#upPill .ic{color:var(--gold);}
-
-  /* ---------- Quest card (the heart moment) ---------- */
-  .quest-card{position:relative; border-radius:22px; padding:18px 18px 16px;
-    background:
-      radial-gradient(120% 120% at 12% 30%, rgba(255,93,143,.22), transparent 55%),
-      linear-gradient(160deg, rgba(74,26,58,.85), rgba(48,18,40,.9));
-    border:1px solid var(--panel-edge); box-shadow:0 14px 34px rgba(15,4,12,.45), inset 0 1px 0 rgba(255,200,222,.1);
-    overflow:hidden;}
-  .quest-card.flash{animation:cardFlash .6s ease-out;}
-  @keyframes cardFlash{0%{box-shadow:0 0 0 0 rgba(255,93,143,.55), 0 14px 34px rgba(15,4,12,.45);}
-    100%{box-shadow:0 0 0 14px rgba(255,93,143,0), 0 14px 34px rgba(15,4,12,.45);}}
-  .qc-head{text-align:center; font-size:12px; font-weight:900; letter-spacing:1.4px; text-transform:uppercase;
-    color:var(--rose); margin-bottom:14px;}
-  .qc-body{display:flex; align-items:center; gap:16px;}
-  .qc-heart{flex:none; width:74px; height:74px; display:grid; place-items:center; position:relative; font-size:54px;
-    filter:drop-shadow(0 0 14px rgba(255,93,143,.85)) drop-shadow(0 3px 4px rgba(150,20,70,.5));}
-  .qc-heart::before,.qc-heart::after{content:"✦"; position:absolute; color:#fff; opacity:.85; font-size:13px;
-    animation:twinkle 2.2s ease-in-out infinite;}
-  .qc-heart::before{top:2px; left:-2px;} .qc-heart::after{bottom:6px; right:-2px; font-size:10px; animation-delay:.8s;}
-  @keyframes twinkle{0%,100%{opacity:.25; transform:scale(.7)}50%{opacity:.95; transform:scale(1.1)}}
-  .qc-main{flex:1; min-width:0;}
-  .qc-who{display:inline-block; margin:0 0 6px; padding:3px 11px; border-radius:999px; font-size:11.5px; font-weight:800;
-    background:rgba(255,143,177,.16); border:1px solid rgba(255,143,177,.45); color:var(--rose);}
-  .qc-text{font-family:var(--display); font-style:italic; font-weight:600; font-size:clamp(16px,4.4vw,19px);
-    line-height:1.4; margin:0; color:#fff;}
-  .qc-note{color:var(--muted); font-size:12.5px; margin:7px 0 0;}
-  .qc-actions{display:flex; gap:10px; align-items:center; margin-top:14px; justify-content:flex-end;}
-  .qc-pass{padding:11px 16px; border-radius:999px; background:rgba(255,255,255,.07); border:1px solid var(--line2);
-    color:var(--muted); font-weight:800; font-size:13.5px;}
-  .qc-done{display:flex; align-items:center; gap:9px; padding:7px 7px 7px 18px; border-radius:999px;
-    background:rgba(255,255,255,.06); border:1px solid var(--panel-edge); color:#fff; font-weight:800; font-size:15px;}
-  .qc-done .chk{width:34px; height:34px; border-radius:50%; display:grid; place-items:center; color:#fff; font-size:15px;
-    background:linear-gradient(135deg,var(--rose-hot),var(--rose-deep)); box-shadow:0 3px 10px rgba(242,82,135,.5);}
-  .qc-done:active{transform:scale(.97);}
-  .qc-close{padding:11px 18px; border-radius:999px; background:rgba(255,255,255,.07); border:1px solid var(--line2);
-    color:var(--muted); font-weight:800; font-size:13.5px;}
-  .quest-back{position:fixed; inset:0; z-index:55; display:none; align-items:center; justify-content:center; padding:18px;
-    background:rgba(12,4,12,.62); backdrop-filter:blur(4px);}
-  .quest-back.show{display:flex;}
-  .quest-back .quest-card{width:100%; max-width:440px; margin:0; animation:questPop .26s cubic-bezier(.2,.9,.3,1.2);}
-  @keyframes questPop{from{opacity:0; transform:translateY(10px) scale(.96);} to{opacity:1; transform:none;}}
-
-  /* ---------- Two columns: log + players ---------- */
-  .two-col{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
-  @media (max-width:440px){ .two-col{grid-template-columns:1fr;} }
-  .panel{border-radius:18px; padding:14px; background:var(--panel); border:1px solid var(--panel-edge);
-    box-shadow:0 10px 26px rgba(15,4,12,.4), inset 0 1px 0 rgba(255,200,222,.07);}
-  .panel .ptitle{text-align:center; font-size:11.5px; font-weight:900; letter-spacing:1.6px; text-transform:uppercase;
-    color:var(--rose); margin:0 0 12px;}
-  .log-list{display:flex; flex-direction:column; gap:11px;}
-  .lastmove{display:flex; align-items:center; justify-content:center; gap:8px; min-height:20px;
-    margin:2px auto 0; max-width:520px; padding:0 10px; color:var(--muted); font-size:13px; line-height:1.3;
-    text-align:center; opacity:.92;}
-  .lastmove:empty{display:none;}
-  .lastmove .lm-ic{font-size:15px; flex:none;}
+  /* ---------- Status row ---------- */
+  .status{display:flex; align-items:center; gap:8px; min-height:46px; padding:6px 6px 6px 6px; border-radius:16px;
+    background:var(--panel); border:1px solid var(--panel-edge); box-shadow:inset 0 1px 0 rgba(255,200,222,.07);}
+  .chip{flex:none; display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 11px; border-radius:999px;
+    background:rgba(255,255,255,.07); border:1px solid var(--line2); font-size:12.5px; font-weight:800; color:var(--muted); white-space:nowrap;}
+  button.chip:active{transform:scale(.96);}
+  .chip.mood{color:var(--ink);}
+  .chip.mood .caret{opacity:.6; font-size:10px;}
+  .status-text{flex:1; min-width:0; margin:0; text-align:center; font-size:14px; font-weight:800; line-height:1.2; color:#fff;
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;}
+  .status-text .dot{display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; vertical-align:1px;}
+  .lastmove{display:flex; align-items:center; justify-content:center; gap:7px; min-height:22px; margin:0 auto; max-width:100%;
+    padding:2px 10px; border-radius:999px; color:var(--muted); font-size:13px; line-height:1.3; text-align:center;}
+  .lastmove:empty{visibility:hidden;}
+  .lastmove .lm-ic{font-size:14px; flex:none;}
   .lastmove .lm-tx{overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
-  .lastmove .lm-tx b{color:var(--text); font-weight:700;}
+  .lastmove .lm-tx b{color:var(--ink); font-weight:700;}
   .lastmove em{font-style:normal; color:var(--rose); font-weight:800;}
-  .log-empty{color:var(--faint); font-size:13px; text-align:center; padding:8px 0;}
-  .log-item{display:flex; align-items:flex-start; gap:10px;}
-  .log-ic{flex:none; width:30px; height:30px; border-radius:10px; display:grid; place-items:center; font-size:15px;
-    background:rgba(255,255,255,.05); border:1px solid var(--line);}
-  .log-item.turn .log-ic{font-size:12px; color:var(--plum);}
-  .log-tx{flex:1; min-width:0; font-size:13px; line-height:1.25;}
-  .log-tx b{font-weight:700; color:var(--ink);}
-  .log-tx b em{font-style:normal; color:var(--rose);}
-  .log-tx i{display:block; font-style:normal; color:var(--muted); font-size:12px; margin-top:1px;}
-  .log-ago{flex:none; color:var(--faint); font-size:11px; white-space:nowrap; padding-top:2px;}
-
-  .players-card{display:flex; flex-direction:column; gap:0; justify-content:center;}
-  .prow{display:flex; align-items:center; gap:11px; padding:6px 2px;}
-  .prow + .prow{border-top:1px solid var(--line); padding-top:14px; margin-top:8px;}
-  .pavatar{flex:none; width:46px; height:46px; border-radius:50%; display:grid; place-items:center; font-size:23px;
-    background:#fff; overflow:hidden; border:3px solid;}
-  .pavatar.one{border-color:var(--p1);} .pavatar.two{border-color:var(--p2);}
-  .prow.active .pavatar{box-shadow:0 0 0 3px rgba(255,210,125,.55), 0 0 14px rgba(255,210,125,.4);}
-  .pavatar img{width:100%; height:100%; object-fit:cover;}
-  .pinfo{flex:1; min-width:0;}
-  .pinfo b{display:block; font-size:18px; font-weight:800; line-height:1.1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
-  .turn-badge{display:inline-block; margin-top:4px; padding:2px 10px; border-radius:999px; font-size:11px; font-weight:800;
-    background:linear-gradient(135deg,var(--rose),var(--rose-deep)); color:#fff;}
-  .psquare{flex:none; text-align:right;}
-  .psquare small{display:block; color:var(--muted); font-size:11.5px; font-weight:700;}
-  .psquare .snum{display:flex; align-items:center; gap:5px; justify-content:flex-end; font-size:22px; font-weight:900; line-height:1.1; margin-top:2px;}
-  .pinmark{width:22px; height:22px; border-radius:50%; display:grid; place-items:center; font-size:12px; color:#fff;}
-  .pinmark.one{background:var(--p1);} .pinmark.two{background:var(--p2);}
-
-  .footer{font-size:11.5px; color:var(--faint); text-align:center; margin:2px 0 4px;}
-  .footer a{color:inherit; text-decoration:underline; text-underline-offset:2px;}
+  .lastmove.fresh{animation:lmIn .35s ease-out;}
+  @keyframes lmIn{from{opacity:0; transform:translateY(4px)} to{opacity:1; transform:none}}
 
   /* ---------- Bottom dock ---------- */
   .dock{position:fixed; left:0; right:0; bottom:0; z-index:40;
-    padding:12px 14px calc(14px + env(safe-area-inset-bottom));
-    background:linear-gradient(180deg, transparent, rgba(20,7,16,.7) 30%, rgba(20,7,16,.94));}
-  .dock-inner{max-width:560px; margin:0 auto; display:grid; grid-template-columns:1fr auto 1fr; align-items:end; gap:10px;}
-  .dock-side{display:flex; align-items:center; gap:8px; justify-content:center; height:62px; padding:0 10px; border-radius:20px;
-    background:linear-gradient(160deg, rgba(82,34,64,.85), rgba(52,20,42,.9)); border:1px solid var(--panel-edge);
+    padding:10px 14px calc(12px + var(--safe-b));
+    background:linear-gradient(180deg, rgba(20,7,16,0), rgba(20,7,16,.82) 28%, rgba(20,7,16,.96));}
+  .dock-inner{max-width:560px; margin:0 auto; display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:10px;}
+  .dock-player{position:relative; display:flex; align-items:center; gap:8px; height:64px; padding:0 9px; border-radius:20px;
+    background:linear-gradient(160deg, rgba(82,34,64,.9), rgba(52,20,42,.94)); border:1px solid var(--panel-edge);
     box-shadow:0 10px 24px rgba(15,4,12,.5), inset 0 1px 0 rgba(255,200,222,.1);
-    color:#fff; font-weight:800; font-size:clamp(13px,4vw,16px); white-space:nowrap; min-width:0;}
-  .dock-side .dic{width:34px; height:34px; border-radius:11px; display:grid; place-items:center; font-size:17px; flex:none;
-    background:rgba(255,143,177,.16); border:1px solid rgba(255,143,177,.3);}
-  .dock-side:active{transform:scale(.97);}
-  /* Player cards flanking the die (the die sits between the two players) */
-  .dock-player{display:flex; align-items:center; gap:9px; height:62px; padding:0 12px; border-radius:20px;
-    background:linear-gradient(160deg, rgba(82,34,64,.85), rgba(52,20,42,.9)); border:1px solid var(--panel-edge);
-    box-shadow:0 10px 24px rgba(15,4,12,.5), inset 0 1px 0 rgba(255,200,222,.1);
-    min-width:0; overflow:hidden;}
+    min-width:0; overflow:hidden; transition:border-color .3s ease, box-shadow .3s ease, opacity .3s ease;}
   .dock-player.p2{flex-direction:row-reverse; text-align:right;}
-  .dock-player .dp-av{flex:none; width:40px; height:40px; border-radius:50%; display:grid; place-items:center; font-size:21px;
+  .dock-player:not(.active){opacity:.78;}
+  .dp-av{flex:none; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; font-size:19px; line-height:1;
     background:#fff; overflow:hidden; border:2.5px solid;}
-  .dock-player.p1 .dp-av{border-color:var(--p1);} .dock-player.p2 .dp-av{border-color:var(--p2);}
-  .dock-player .dp-av img{width:100%; height:100%; object-fit:cover;}
-  .dock-player .dp-info{flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center;}
-  .dock-player .dp-name{display:block; font-size:14.5px; font-weight:800; line-height:1.1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:#fff;}
-  .dock-player .dp-sq{display:block; font-size:11.5px; color:var(--muted); font-weight:700; margin-top:3px; white-space:nowrap;}
-  .dock-player .dp-bar{display:block; height:5px; border-radius:999px; margin-top:6px; overflow:hidden;
-    background:rgba(255,255,255,.10); box-shadow:inset 0 1px 1px rgba(0,0,0,.25);}
-  .dock-player .dp-fill{display:block; height:100%; border-radius:999px; transition:width .35s cubic-bezier(.34,1.1,.64,1);}
-  .dock-player.p1 .dp-fill{background:linear-gradient(90deg,var(--p1),var(--rose));}
-  .dock-player.p2 .dp-fill{background:linear-gradient(90deg,var(--p2),var(--plum));}
-  .dock-player.active .dp-fill{box-shadow:0 0 8px rgba(255,210,125,.55);}
-  /* Cloud account/sync is reached from Settings now, so hide the floating chip */
-  #cloudChip{display:none !important;}
-  .dock-player.active{border-color:rgba(255,210,125,.7); box-shadow:0 0 0 2px rgba(255,210,125,.45), 0 10px 24px rgba(15,4,12,.5);}
+  .p1 .dp-av{border-color:var(--p1);} .p2 .dp-av{border-color:var(--p2);}
+  .dp-av img{width:100%; height:100%; object-fit:cover;}
+  .dp-info{flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center;}
+  .dp-name{display:block; font-size:14.5px; font-weight:800; line-height:1.15; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:#fff;}
+  .dp-avw{position:relative; flex:none;}
+  .dp-you{position:absolute; left:50%; bottom:-6px; transform:translateX(-50%); padding:1px 5px; border-radius:6px; background:var(--gold); color:#3b1230;
+    font-size:8.5px; font-weight:900; letter-spacing:.6px; text-transform:uppercase; line-height:1.3;}
+  .dp-sq{display:block; font-size:11.5px; color:var(--muted); font-weight:700; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .dp-bar{display:block; height:5px; border-radius:999px; margin-top:6px; overflow:hidden; background:rgba(255,255,255,.10);}
+  .dp-fill{display:block; height:100%; border-radius:999px; transition:width .4s var(--ease-spring);}
+  .p1 .dp-fill{background:linear-gradient(90deg,var(--p1),var(--rose));}
+  .p2 .dp-fill{background:linear-gradient(270deg,var(--p2),var(--plum)); margin-left:auto;}
+  .dock-player.active{opacity:1; border-color:rgba(255,210,125,.75); box-shadow:0 0 0 2px rgba(255,210,125,.4), 0 10px 24px rgba(15,4,12,.5);}
   .dock-player.active .dp-av{box-shadow:0 0 0 3px rgba(255,210,125,.55), 0 0 14px rgba(255,210,125,.4);}
   .dock-player.active .dp-sq{color:var(--gold);}
-  .die-col{display:flex; flex-direction:column; align-items:center; gap:6px; padding-bottom:2px;}
-  .die-btn{position:relative; width:78px; height:78px; border-radius:20px; background:linear-gradient(150deg,#fff,#f1e7ee);
-    display:grid; place-items:center;
-    box-shadow:0 0 0 4px rgba(255,93,143,.28), 0 0 22px 4px rgba(255,93,143,.55), 0 8px 18px rgba(15,4,12,.55), inset 0 -5px 0 rgba(43,15,32,.08);}
-  .die-btn:active{transform:translateY(3px); box-shadow:0 0 0 4px rgba(255,93,143,.28), 0 0 18px 3px rgba(255,93,143,.45), 0 4px 10px rgba(15,4,12,.5);}
-  .die-btn.spin{animation:wob .12s linear infinite;}
-  .die-btn.done{opacity:.45; box-shadow:0 8px 18px rgba(15,4,12,.5);}
-  @keyframes wob{0%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}100%{transform:rotate(-8deg)}}
-  .pips{width:50px; height:50px; display:grid; grid-template:repeat(3,1fr)/repeat(3,1fr); gap:3px;}
-  .pip{border-radius:50%; background:#2b0f20; opacity:0; align-self:center; justify-self:center; width:11px; height:11px;}
-  .pip.on{opacity:1;}
-  .roll-label{font-weight:900; font-size:12px; letter-spacing:1.6px; text-transform:uppercase; color:var(--rose);
-    text-shadow:0 0 10px rgba(255,93,143,.5);}
+  .dock-player.pulse{animation:cardPulse .6s ease-out;}
+  @keyframes cardPulse{0%{transform:scale(1)}35%{transform:scale(1.045)}100%{transform:scale(1)}}
 
-  /* ---------- Modals (win / setup / help) ---------- */
-  .modal-back{position:fixed; inset:0; background:rgba(16,5,12,.8); backdrop-filter:blur(5px); display:flex; align-items:center; justify-content:center; z-index:60; padding:18px;}
-  .modal{background:linear-gradient(160deg,#46193a,#34132a); border:1px solid var(--panel-edge); border-radius:24px; padding:24px; width:100%; max-width:430px; max-height:92dvh; overflow-y:auto;
-    box-shadow:0 24px 60px rgba(10,3,8,.7); animation:popUp .3s cubic-bezier(.34,1.56,.64,1);}
-  @keyframes popUp{from{transform:translateY(26px) scale(.96); opacity:0;} to{transform:none; opacity:1;}}
-  .modal h2{font-family:var(--display); font-style:italic; margin:0 0 6px; font-size:24px;}
-  .modal .hint{color:var(--muted); font-size:14px; margin:0 0 14px;}
-  label{display:block; font-weight:800; font-size:12px; letter-spacing:1.2px; text-transform:uppercase; color:var(--muted); margin:14px 0 6px;}
-  input[type=text]{width:100%; background:rgba(255,255,255,.06); border:1px solid var(--line2); color:var(--ink); border-radius:12px; padding:12px 14px; font-size:16px; outline:none;}
+  .die-col{display:flex; flex-direction:column; align-items:center; gap:7px;}
+  .die-btn{position:relative; width:76px; height:76px; border-radius:20px; background:linear-gradient(150deg,#fff,#f3e8ef);
+    display:grid; place-items:center;
+    box-shadow:0 0 0 4px rgba(255,93,143,.28), 0 0 24px 4px rgba(255,93,143,.5), 0 8px 18px rgba(15,4,12,.55), inset 0 -5px 0 rgba(43,15,32,.09);
+    transition:opacity .25s ease, filter .25s ease, box-shadow .25s ease;}
+  .die-btn:active{transform:translateY(3px);}
+  .die-btn.ready{animation:breathe 2.6s ease-in-out infinite;}
+  @keyframes breathe{0%,100%{box-shadow:0 0 0 4px rgba(255,93,143,.28), 0 0 20px 3px rgba(255,93,143,.42), 0 8px 18px rgba(15,4,12,.55), inset 0 -5px 0 rgba(43,15,32,.09);}
+    50%{box-shadow:0 0 0 5px rgba(255,93,143,.38), 0 0 30px 7px rgba(255,93,143,.6), 0 8px 18px rgba(15,4,12,.55), inset 0 -5px 0 rgba(43,15,32,.09);}}
+  .die-btn.rolling{animation:tumble .32s linear infinite;}
+  @keyframes tumble{0%{transform:rotate(0) translateY(0)}25%{transform:rotate(90deg) translateY(-5px)}50%{transform:rotate(180deg) translateY(0)}75%{transform:rotate(270deg) translateY(-5px)}100%{transform:rotate(360deg) translateY(0)}}
+  .die-btn.landed{animation:land .38s var(--ease-spring);}
+  @keyframes land{0%{transform:scale(.82)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
+  .die-btn.done, .die-btn.waiting{opacity:.42; filter:grayscale(.45); box-shadow:0 8px 18px rgba(15,4,12,.5);}
+  .die-btn.waiting{pointer-events:none;}
+  .pips{width:48px; height:48px; display:grid; grid-template:repeat(3,1fr)/repeat(3,1fr); gap:3px;}
+  .pip{border-radius:50%; background:#2b0f20; opacity:0; align-self:center; justify-self:center; width:11px; height:11px; transition:opacity .06s;}
+  .pip.on{opacity:1;}
+  .roll-label{font-weight:900; font-size:11px; letter-spacing:1.5px; text-transform:uppercase; color:var(--rose);
+    text-shadow:0 0 10px rgba(255,93,143,.45); white-space:nowrap;}
+  .roll-label.dim{color:var(--faint); text-shadow:none;}
+
+  /* ---------- Quest card ---------- */
+  .quest-back{position:fixed; inset:0; z-index:55; display:none; align-items:center; justify-content:center;
+    padding:calc(var(--safe-t) + 18px) 18px calc(var(--safe-b) + 18px); background:rgba(12,4,12,.6); backdrop-filter:blur(5px); -webkit-backdrop-filter:blur(5px);}
+  .quest-back.show{display:flex; animation:fadeIn .2s ease-out;}
+  .quest-card{position:relative; width:100%; max-width:430px; border-radius:26px; padding:22px 20px 18px; text-align:center;
+    background:
+      radial-gradient(120% 90% at 50% 0%, rgba(255,93,143,.26), transparent 60%),
+      linear-gradient(170deg, #4d1b3f, #33112a);
+    border:1px solid var(--panel-edge); box-shadow:0 24px 60px rgba(10,3,8,.65), inset 0 1px 0 rgba(255,200,222,.12);
+    max-height:100%; overflow-y:auto; overscroll-behavior:contain; animation:questPop .34s var(--ease-spring);}
+  .quest-card.snake{background:radial-gradient(120% 90% at 50% 0%, rgba(176,125,219,.28), transparent 60%), linear-gradient(170deg, #43184a, #2e1030);}
+  .quest-card.ladder{background:radial-gradient(120% 90% at 50% 0%, rgba(255,210,125,.22), transparent 60%), linear-gradient(170deg, #4d1b3f, #33112a);}
+  @keyframes questPop{from{opacity:0; transform:translateY(14px) scale(.94);} to{opacity:1; transform:none;}}
+  .qc-badge{width:64px; height:64px; margin:-2px auto 10px; border-radius:50%; display:grid; place-items:center; font-size:32px;
+    background:radial-gradient(circle at 50% 40%, rgba(255,143,177,.35), rgba(255,93,143,.08) 70%); position:relative;}
+  .qc-badge::after{content:""; position:absolute; inset:-6px; border-radius:50%; border:1.5px solid rgba(255,143,177,.35); animation:ring 2.4s ease-out infinite;}
+  @keyframes ring{0%{transform:scale(.85); opacity:.9} 100%{transform:scale(1.25); opacity:0}}
+  .qc-head{font-size:11.5px; font-weight:900; letter-spacing:1.8px; text-transform:uppercase; color:var(--rose); margin:0 0 4px;}
+  .qc-meta{display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin:8px 0 14px;}
+  .qc-tag{display:inline-flex; align-items:center; gap:5px; padding:4px 11px; border-radius:999px; font-size:12px; font-weight:800;
+    background:rgba(255,143,177,.14); border:1px solid rgba(255,143,177,.4); color:var(--rose);}
+  .qc-tag.mood{background:rgba(255,255,255,.06); border-color:var(--line2); color:var(--muted);}
+  .qc-text{font-family:var(--display); font-style:italic; font-weight:600; font-size:clamp(19px,5.2vw,23px);
+    line-height:1.38; margin:0 4px; color:#fff; text-wrap:balance;}
+  .qc-note{color:var(--muted); font-size:13px; margin:12px 0 0;}
+  .qc-actions{display:grid; grid-template-columns:1fr 1.4fr; gap:10px; margin-top:20px;}
+  .qc-actions.single{grid-template-columns:1fr;}
+  .qc-pass,.qc-close{height:52px; border-radius:16px; background:rgba(255,255,255,.07); border:1px solid var(--line2);
+    color:var(--muted); font-weight:800; font-size:15px;}
+  .qc-done{height:52px; border-radius:16px; display:flex; align-items:center; justify-content:center; gap:8px; color:#fff; font-weight:900; font-size:16px;
+    background:linear-gradient(135deg,var(--rose-hot),var(--rose-deep)); box-shadow:0 8px 20px rgba(242,82,135,.4);}
+  .qc-pass:active,.qc-done:active,.qc-close:active{transform:scale(.97);}
+  .qc-fine{margin:10px 0 0; font-size:11.5px; color:var(--faint);}
+
+  /* ---------- Sheets / modals ---------- */
+  .modal-back{position:fixed; inset:0; background:rgba(16,5,12,.78); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+    display:flex; align-items:center; justify-content:center; z-index:60;
+    padding:calc(var(--safe-t) + 16px) 16px calc(var(--safe-b) + 16px); animation:fadeIn .18s ease-out;}
+  .modal-back.out{animation:fadeOut .16s ease-in forwards;}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}} @keyframes fadeOut{to{opacity:0}}
+  .modal:focus{outline:none;}
+  .modal{position:relative; background:linear-gradient(165deg,#4a1a3d,#33122b); border:1px solid var(--panel-edge); border-radius:26px;
+    padding:24px 20px 20px; width:100%; max-width:440px; max-height:100%; overflow-y:auto; overscroll-behavior:contain;
+    box-shadow:0 24px 60px rgba(10,3,8,.7); animation:popUp .32s var(--ease-spring);}
+  @keyframes popUp{from{transform:translateY(22px) scale(.97); opacity:0;} to{transform:none; opacity:1;}}
+  .modal h2{font-family:var(--display); font-style:italic; font-weight:700; margin:0 36px 6px 0; font-size:25px; line-height:1.2;}
+  .modal.center h2{margin:0 0 6px; text-align:center;}
+  .modal .hint{color:var(--muted); font-size:14.5px; line-height:1.5; margin:0 0 14px;}
+  .modal.center .hint{text-align:center;}
+  .x-btn{position:absolute; top:14px; right:14px; width:38px; height:38px; border-radius:12px; display:grid; place-items:center;
+    background:rgba(255,255,255,.07); color:var(--muted);}
+  .x-btn svg.i{width:18px; height:18px;}
+  .sec{margin-top:18px; padding-top:16px; border-top:1px solid var(--line);}
+  .sec:first-of-type{border-top:none; padding-top:0; margin-top:8px;}
+  .sec-title{margin:0 0 10px; font-size:11.5px; font-weight:900; letter-spacing:1.6px; text-transform:uppercase; color:var(--rose);}
+  label{display:block; font-weight:800; font-size:12px; letter-spacing:1.1px; text-transform:uppercase; color:var(--muted); margin:12px 0 6px;}
+  input[type=text]{width:100%; background:rgba(255,255,255,.07); border:1.5px solid var(--line2); color:var(--ink); border-radius:14px;
+    padding:13px 14px; font-size:16px; outline:none; transition:border-color .15s;}
+  input[type=text]::placeholder{color:var(--faint);}
   input[type=text]:focus{border-color:var(--rose);}
-  .seg{display:flex; gap:6px; flex-wrap:wrap;}
-  .seg button{flex:1; min-width:72px; padding:10px 8px; border-radius:12px; background:rgba(255,255,255,.06); color:var(--muted); font-weight:700; font-size:13.5px; border:1.5px solid transparent;}
+  input.bad{border-color:var(--danger);}
+  .seg{display:flex; gap:6px;}
+  .seg button{flex:1; min-width:0; min-height:46px; padding:8px 6px; border-radius:13px; background:rgba(255,255,255,.06); color:var(--muted);
+    font-weight:800; font-size:13.5px; border:1.5px solid transparent; line-height:1.2;}
+  .seg button small{display:block; font-weight:600; font-size:11.5px; opacity:.8; margin-top:2px;}
   .seg button.sel{background:rgba(255,143,177,.16); color:var(--ink); border-color:var(--rose);}
-  .avatar-row{display:flex; align-items:center; gap:10px;}
-  .avatar-prev{width:46px; height:46px; border-radius:50%; border:2.5px solid var(--rose); background:#fff; display:grid; place-items:center; font-size:22px; overflow:hidden; flex:none;}
-  .avatar-prev img{width:100%;height:100%;object-fit:cover;}
-  .mini-btn{padding:9px 13px; border-radius:11px; background:rgba(255,255,255,.06); color:var(--ink); border:1px solid var(--line2); font-weight:700; font-size:13px;}
-  .primary-btn{width:100%; margin-top:20px; padding:14px; border-radius:14px; background:linear-gradient(135deg,var(--rose-deep),var(--plum)); color:#fff; font-weight:800; font-size:16px;}
-  .reset-row{width:100%; margin-top:16px; padding:12px; border-radius:12px; background:rgba(255,255,255,.05); color:var(--muted); border:1px solid var(--line2); font-weight:700; font-size:14px;}
-  .quest-card.modalq{text-align:center;}
-  .win-title{font-size:42px; margin:0;}
-  .switch-row{display:flex; justify-content:space-between; align-items:center; margin-top:14px; font-weight:700; font-size:15px;}
-  .toggle{min-width:58px; padding:8px 0; border-radius:999px; background:rgba(255,255,255,.06); color:var(--muted); font-weight:800; border:1px solid var(--line2);}
-  .toggle.on{background:rgba(141,224,185,.16); color:var(--mint); border-color:var(--mint);}
-  .help-list{margin:10px 0 0; padding-left:6px; color:var(--muted); font-size:14px; line-height:1.75; list-style:none;}
-  .help-list li{margin:7px 0;}
-  .confetti{position:fixed; inset:0; pointer-events:none; z-index:70; overflow:hidden;}
+  .player-ed{padding:12px; border-radius:18px; background:rgba(255,255,255,.04); border:1px solid var(--line);}
+  .player-ed + .player-ed{margin-top:10px;}
+  .pe-row{display:flex; align-items:center; gap:10px;}
+  .pe-row input{flex:1;}
+  .avatar-prev{width:50px; height:50px; border-radius:50%; border:3px solid var(--rose); background:#fff; display:grid; place-items:center;
+    font-size:25px; overflow:hidden; flex:none; line-height:1;}
+  .avatar-prev.p1{border-color:var(--p1);} .avatar-prev.p2{border-color:var(--p2);}
+  .avatar-prev img{width:100%; height:100%; object-fit:cover;}
+  .faces{display:grid; grid-template-columns:repeat(7,1fr); gap:6px; margin-top:10px;}
+  .faces button{aspect-ratio:1; border-radius:50%; display:grid; place-items:center; font-size:clamp(18px,5vw,22px); line-height:1;
+    background:rgba(255,255,255,.08); border:2px solid transparent;}
+  .faces button.sel{border-color:var(--rose); background:rgba(255,143,177,.2);}
+  .faces button.photo{color:var(--muted);}
+  .faces button.photo svg.i{width:19px; height:19px;}
+  .photo-note{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:8px; font-size:12.5px; color:var(--muted);}
+  .link-btn{color:var(--rose); font-weight:800; font-size:13px; padding:6px 2px; text-decoration:underline; text-underline-offset:3px;}
+  .primary-btn{width:100%; min-height:54px; margin-top:20px; padding:14px; border-radius:16px; color:#fff; font-weight:900; font-size:16.5px;
+    background:linear-gradient(135deg,var(--rose-deep),var(--plum)); box-shadow:0 10px 24px rgba(242,82,135,.28);}
+  .primary-btn:active,.soft-btn:active{transform:scale(.985);}
+  .primary-btn[disabled]{opacity:.5;}
+  .soft-btn{width:100%; min-height:50px; margin-top:10px; padding:12px; border-radius:15px; background:rgba(255,255,255,.06); color:var(--ink);
+    border:1px solid var(--line2); font-weight:800; font-size:15px; display:flex; align-items:center; justify-content:center; gap:8px;}
+  .soft-btn.danger{color:var(--danger); border-color:rgba(255,138,138,.35);}
+  .soft-btn.confirm{background:rgba(255,138,138,.14); color:#fff; border-color:var(--danger);}
+  .row-btns{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .row-btns .soft-btn{margin-top:10px;}
+  .form-msg{min-height:18px; margin:10px 2px 0; font-size:13.5px; font-weight:700; color:var(--danger);}
+  .form-msg:empty{display:none;}
+  .switch-row{display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:48px; font-weight:700; font-size:15px;}
+  .switch-row small{display:block; color:var(--faint); font-weight:600; font-size:12.5px;}
+  .toggle{flex:none; position:relative; width:52px; height:32px; border-radius:999px; background:rgba(255,255,255,.12); border:1px solid var(--line2); transition:background .2s;}
+  .toggle::after{content:""; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:#fff; transition:transform .22s var(--ease-spring);}
+  .toggle[aria-checked=true]{background:var(--rose-deep); border-color:var(--rose);}
+  .toggle[aria-checked=true]::after{transform:translateX(20px);}
+
+  /* Welcome */
+  .welcome-heart{width:76px; height:76px; margin:4px auto 12px; display:block; fill:var(--rose-hot); filter:drop-shadow(0 0 16px rgba(255,93,143,.65));
+    animation:beat 2.4s ease-in-out infinite;}
+  .mode-card{display:flex; align-items:center; gap:14px; width:100%; text-align:left; margin-top:12px; padding:16px; border-radius:20px;
+    background:rgba(255,255,255,.06); border:1.5px solid var(--line2);}
+  .mode-card.main{background:linear-gradient(135deg, rgba(242,82,135,.32), rgba(176,125,219,.26)); border-color:rgba(255,143,177,.55);}
+  .mode-card:active{transform:scale(.985);}
+  .mode-card .mc-ic{flex:none; width:50px; height:50px; border-radius:16px; display:grid; place-items:center; font-size:25px; background:rgba(255,255,255,.1);}
+  .mode-card b{display:block; font-size:17px; font-weight:900;}
+  .mode-card span.d{display:block; margin-top:2px; color:var(--muted); font-size:13.5px; line-height:1.35;}
+  .mode-card .chev{margin-left:auto; color:var(--muted);}
+
+  /* Remote room */
+  .code-big{display:flex; justify-content:center; gap:8px; margin:6px 0 4px;}
+  .code-big span{width:56px; height:66px; border-radius:16px; display:grid; place-items:center; font-size:34px; font-weight:900;
+    background:#fff; color:#3b1230; box-shadow:0 6px 16px rgba(10,3,8,.4);}
+  .code-input{text-transform:uppercase; text-align:center; font-size:26px !important; font-weight:900; letter-spacing:10px; padding-left:24px !important;}
+  .waiting-dots{display:flex; justify-content:center; gap:6px; margin:16px 0 2px;}
+  .waiting-dots i{width:8px; height:8px; border-radius:50%; background:var(--rose); animation:dot 1.2s ease-in-out infinite;}
+  .waiting-dots i:nth-child(2){animation-delay:.15s} .waiting-dots i:nth-child(3){animation-delay:.3s}
+  @keyframes dot{0%,100%{opacity:.25; transform:translateY(0)} 50%{opacity:1; transform:translateY(-4px)}}
+  .or{display:flex; align-items:center; gap:10px; margin:18px 0 4px; color:var(--faint); font-size:12px; font-weight:800; letter-spacing:1.2px; text-transform:uppercase;}
+  .or::before,.or::after{content:""; flex:1; height:1px; background:var(--line2);}
+
+  /* Win */
+  .win-av{width:96px; height:96px; margin:4px auto 10px; border-radius:50%; display:grid; place-items:center; font-size:50px; line-height:1;
+    background:#fff; overflow:hidden; border:4px solid var(--gold); box-shadow:0 0 0 6px rgba(255,210,125,.18), 0 0 34px rgba(255,210,125,.45);}
+  .win-av img{width:100%; height:100%; object-fit:cover;}
+  .prize{margin:14px 0 0; padding:16px; border-radius:18px; text-align:center; background:rgba(255,210,125,.1); border:1px solid rgba(255,210,125,.35);}
+  .prize small{display:block; font-size:11px; font-weight:900; letter-spacing:1.6px; text-transform:uppercase; color:var(--gold); margin-bottom:6px;}
+  .prize p{margin:0; font-family:var(--display); font-style:italic; font-size:19px; line-height:1.45; color:#fff;}
+  .stats{display:grid; grid-template-columns:1fr auto auto; gap:8px 14px; align-items:center; margin:16px 0 0; padding:14px 16px; border-radius:18px;
+    background:rgba(255,255,255,.05); border:1px solid var(--line); font-size:14px;}
+  .stats .h{font-size:11px; font-weight:900; letter-spacing:1.2px; text-transform:uppercase; color:var(--faint); text-align:center;}
+  .stats .v{font-weight:900; text-align:center; min-width:52px;}
+  .stats .k{color:var(--muted); font-weight:700;}
+  .stats .who{display:flex; align-items:center; justify-content:center; gap:5px;}
+  .stats .who i{width:9px; height:9px; border-radius:50%;}
+
+  /* Help + story */
+  .help-list{margin:6px 0 0; padding:0; list-style:none;}
+  .help-list li{display:flex; gap:12px; align-items:flex-start; padding:10px 0; border-bottom:1px solid var(--line); color:var(--muted); font-size:14.5px; line-height:1.45;}
+  .help-list li:last-child{border-bottom:none;}
+  .help-list li .e{flex:none; width:32px; height:32px; border-radius:10px; display:grid; place-items:center; background:rgba(255,255,255,.07); font-size:17px;}
+  .help-list li b{color:var(--ink);}
+  .fine{margin:16px 0 0; text-align:center; font-size:12px; color:var(--faint);}
+  .fine a{color:inherit; text-underline-offset:2px;}
+  .story{list-style:none; margin:4px 0 0; padding:0;}
+  .story li{display:flex; gap:10px; align-items:center; padding:9px 0; border-bottom:1px solid var(--line); font-size:14px;}
+  .story li:last-child{border-bottom:none;}
+  .story .s-ic{flex:none; width:30px; height:30px; border-radius:10px; display:grid; place-items:center; background:rgba(255,255,255,.06); font-size:15px;}
+  .story .s-tx{flex:1; min-width:0;} .story .s-tx i{display:block; font-style:normal; color:var(--muted); font-size:12.5px;}
+  .story .s-ago{flex:none; color:var(--faint); font-size:11.5px;}
+  .story-empty{color:var(--faint); text-align:center; padding:14px 0;}
+  .mood-opt{display:flex; align-items:center; gap:12px; width:100%; text-align:left; margin-top:10px; padding:14px; border-radius:18px;
+    background:rgba(255,255,255,.06); border:1.5px solid transparent;}
+  .mood-opt.sel{border-color:var(--rose); background:rgba(255,143,177,.14);}
+  .mood-opt .e{font-size:26px;} .mood-opt b{display:block; font-size:16px;} .mood-opt span.d{display:block; color:var(--muted); font-size:13px;}
+
+  /* Toast */
+  .toast{position:fixed; left:50%; bottom:calc(var(--dock-h) + var(--safe-b) + 10px); z-index:80; transform:translate(-50%, 16px); opacity:0; pointer-events:none;
+    display:flex; align-items:center; gap:12px; max-width:calc(100vw - 32px); padding:11px 14px 11px 16px; border-radius:16px;
+    background:rgba(40,14,32,.97); border:1px solid var(--panel-edge); box-shadow:0 12px 30px rgba(8,2,6,.55); font-size:14px; font-weight:700;
+    transition:opacity .2s ease, transform .25s var(--ease-spring);}
+  .toast.show{opacity:1; transform:translate(-50%,0); pointer-events:auto;}
+  .toast button{flex:none; padding:6px 12px; border-radius:10px; background:rgba(255,143,177,.18); color:var(--rose); font-weight:900; font-size:13px;}
+
+  .confetti{position:fixed; inset:0; pointer-events:none; z-index:58; overflow:hidden;}
   .confetti span{position:absolute; top:-14px; width:8px; height:13px; border-radius:2px; animation:confFall 3s linear forwards;}
+  .confetti span.h{width:auto; height:auto; background:none !important; font-size:16px;}
   @keyframes confFall{to{transform:translateY(112vh) rotate(540deg);}}
-  .q{font-family:var(--display); font-style:italic; font-size:19px; line-height:1.5; margin:10px 0;}
-  @media (prefers-reduced-motion: reduce){ *{animation:none!important; transition:none!important;} }
+
+  /* ---------- Restyle the shared cloud + remote widgets to match (they inject their own neutral CSS) ---------- */
+  html body #remoteBanner{top:calc(var(--safe-t) + 8px); background:rgba(43,15,32,.95); border:1px solid var(--panel-edge);
+    color:var(--ink); font:800 13px var(--body); padding:6px 6px 6px 14px; box-shadow:0 10px 26px rgba(8,2,6,.5); max-width:calc(100vw - 20px);}
+  html body #remoteBanner .rb-text{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;}
+  html body #remoteBanner .rb-code{color:var(--gold); letter-spacing:3px;}
+  html body #remoteBanner .rb-copy, html body #remoteBanner .rb-leave{flex:none; min-height:30px; padding:5px 11px; background:rgba(255,255,255,.08);
+    color:var(--ink); font:800 12.5px var(--body);}
+  html body #remoteBanner .rb-leave{color:var(--rose);}
+  html body #remoteBanner.ok .rb-dot{background:var(--mint);} html body #remoteBanner.wait .rb-dot{background:var(--gold); animation:dot 1.2s ease-in-out infinite;}
+  html body #remoteBanner.err .rb-dot{background:var(--danger);}
+  html body .cloud-back{background:rgba(16,5,12,.78);}
+  html body .cloud-modal{background:linear-gradient(165deg,#4a1a3d,#33122b); border:1px solid var(--panel-edge); border-radius:26px; font-family:var(--body); color:var(--ink);}
+  html body .cloud-modal h3{font-family:var(--display); font-style:italic; font-size:23px;}
+  html body .cloud-modal p, html body .cloud-modal label, html body .cloud-close, html body .cloud-msg{color:var(--muted);}
+  html body .cloud-modal input{background:rgba(255,255,255,.07); border:1.5px solid var(--line2); color:var(--ink); border-radius:14px; font-size:16px;}
+  html body .cloud-modal input:focus{border-color:var(--rose);}
+  html body .cloud-btn{border-radius:15px; min-height:50px; font-family:var(--body);}
+  html body .cloud-btn.pri{background:linear-gradient(135deg,var(--rose-deep),var(--plum)); color:#fff;}
+  html body .cloud-btn.soft, html body .cloud-acct{background:rgba(255,255,255,.06); color:var(--ink); border-color:var(--line2);}
+  html body .cloud-msg.ok{color:var(--mint);} html body .cloud-msg.err{color:var(--danger);}
+  /* Account lives in Settings, so the floating cloud chip stays hidden */
+  #cloudChip{display:none !important;}
+
+  /* ---------- Small phones ---------- */
+  @media (max-width:360px){
+    .app{padding-left:10px; padding-right:10px;}
+    .dock{padding-left:10px; padding-right:10px;}
+    .dock-inner{gap:6px;}
+    .dock-player{height:58px; padding:0 7px; gap:6px; border-radius:17px;}
+    .dp-av{width:30px; height:30px; font-size:16px; border-width:2px;}
+    .dp-name{font-size:13px;} .dp-sq{font-size:10.5px;}
+    .die-btn{width:62px; height:62px; border-radius:17px;} .pips{width:38px; height:38px; gap:2px;} .pip{width:9px; height:9px;}
+    .roll-label{font-size:10px; letter-spacing:1.1px;}
+    .chip{padding:0 8px; font-size:12px;} .status-text{font-size:13px;}
+    :root{--dock-h:106px;}
+  }
+  /* ---------- Tablets & desktop: bigger board, controls sit right under it ---------- */
+  @media (min-width:700px) and (min-height:700px){
+    :root{--dock-h:0px;}
+    .app{max-width:680px; padding-bottom:calc(var(--safe-b) + 24px);}
+    .board-outer{width:min(100%, calc(100dvh - var(--safe-t) - var(--safe-b) - 300px));}
+    .dock{position:static; padding:6px 0 0; background:none;}
+    .dock-inner{max-width:560px;}
+    .toast{bottom:calc(var(--safe-b) + 24px);}
+  }
+  /* ---------- Phones on their side: board left, everything else right ---------- */
+  @media (orientation:landscape) and (max-height:560px){
+    :root{--dock-h:0px;}
+    .app{max-width:none; display:grid; grid-template-columns:auto minmax(260px,400px); grid-template-rows:auto auto auto 1fr;
+      column-gap:18px; row-gap:10px; justify-content:center; align-content:start;
+      padding:calc(var(--safe-t) + 10px) max(14px, env(safe-area-inset-right)) calc(var(--safe-b) + 10px) max(14px, env(safe-area-inset-left));}
+    body.is-remote .app{padding-top:calc(var(--safe-t) + 52px);}
+    .board-outer{grid-column:1; grid-row:1 / span 4; width:calc(100dvh - var(--safe-t) - var(--safe-b) - 20px); min-width:0;}
+    body.is-remote .board-outer{width:calc(100dvh - var(--safe-t) - var(--safe-b) - 62px);}
+    header.top,.status,.lastmove,.dock{grid-column:2;}
+    .dock{position:static; padding:0; background:none; align-self:end;}
+    .toast{bottom:calc(var(--safe-b) + 14px);}
+    .quest-card{padding:14px 18px 12px;} .qc-badge{width:44px; height:44px; font-size:22px; margin-bottom:4px;}
+    .qc-meta{margin:4px 0 8px;} .qc-text{font-size:19px;} .qc-note{margin-top:6px;} .qc-actions{margin-top:12px;} .qc-fine{display:none;}
+  }
+  @media (prefers-reduced-motion: reduce){ *,*::before,*::after{animation:none!important; transition:none!important;} }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <button class="round-btn" id="menuBtn" aria-label="How to play"><span class="burger"><i></i><i></i><i></i></span></button>
-    <div class="title">
-      <span class="l1">Couples</span>
-      <span class="l2">Snakes &amp; Ladders</span>
-      <span class="sub">Climb together, connect deeper.</span>
-    </div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="heart" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></symbol>
+  </defs>
+</svg>
+
+<div class="app" id="app">
+  <header class="top">
+    <button class="round-btn" id="helpBtn" aria-label="How to play">
+      <svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.8"/><path d="M12 17.3h.01" stroke-width="2.6"/></svg>
+    </button>
+    <div class="brand"><span class="b1">Couples</span><span class="b2">Snakes &amp; Ladders</span></div>
     <div class="icon-btns">
-      <button class="round-btn" id="musicBtn" aria-label="Music">🎵</button>
-      <button class="round-btn" id="settingsBtn" aria-label="Settings">⚙️</button>
+      <button class="round-btn" id="musicBtn" aria-label="Background music" aria-pressed="true">
+        <svg class="i" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/><path class="slash" d="M3 3l18 18" style="display:none"/></svg>
+      </button>
+      <button class="round-btn" id="settingsBtn" aria-label="Settings">
+        <svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
     </div>
   </header>
 
-  <div class="board-outer"><div class="board" id="board"></div></div>
-
-  <div class="pills">
-    <div class="spill"><span class="ic">🏆</span> Game to 100</div>
-    <div class="spill" id="roundPill">Round 1</div>
-    <div class="spill" id="upPill"><span class="ic">✦</span> You're up</div>
+  <div class="board-outer">
+    <div class="board" id="board" role="img" aria-label="Game board"></div>
+    <div class="pawn-layer" id="pawnLayer" aria-hidden="true"></div>
   </div>
 
-  <div class="lastmove" id="lastMove"></div>
-
-  <p class="footer">Couples Snakes &amp; Ladders by <a href="https://ogbara.com.au" target="_blank" rel="noopener">Ogbara</a> · <a href="https://ogbara.com.au/privacy" target="_blank" rel="noopener">Privacy</a> · <a href="https://ogbara.com.au/terms" target="_blank" rel="noopener">Terms</a></p>
-</div>
-
-<div class="dock">
-  <div class="dock-inner">
-    <div class="dock-player p1" id="dockP1"></div>
-    <div class="die-col">
-      <button class="die-btn" id="die" aria-label="Tap to roll"><div class="pips" id="pips"></div></button>
-      <span class="roll-label">Tap to roll</span>
-    </div>
-    <div class="dock-player p2" id="dockP2"></div>
+  <div class="status">
+    <span class="chip" id="roundChip">Round 1</span>
+    <p class="status-text" id="statusText" aria-live="polite"></p>
+    <button class="chip mood" id="moodChip" aria-label="Change quest mood"></button>
   </div>
-</div>
-<div class="quest-back" id="questBack">
-  <section class="quest-card" id="questCard">
-    <div class="qc-head" id="qcHead">💞 LOVE QUESTS 💞</div>
-    <div class="qc-body">
-      <div class="qc-heart">💖</div>
-      <div class="qc-main">
-        <span class="qc-who" id="qcWho" style="display:none"></span>
-        <p class="qc-text" id="qcText">Spin the die to move together.</p>
-        <p class="qc-note" id="qcNote"></p>
+
+  <button class="lastmove" id="lastMove" title="Game story" aria-live="polite"></button>
+
+  <div class="dock">
+    <div class="dock-inner">
+      <div class="dock-player p1" id="dockP1"></div>
+      <div class="die-col">
+        <button class="die-btn ready" id="die" aria-label="Roll the die"><div class="pips" id="pips"></div></button>
+        <span class="roll-label" id="rollLabel">Tap to roll</span>
       </div>
+      <div class="dock-player p2" id="dockP2"></div>
     </div>
+  </div>
+</div>
+
+<div class="quest-back" id="questBack">
+  <section class="quest-card" id="questCard" role="dialog" aria-modal="true" aria-labelledby="qcText">
+    <div class="qc-badge" id="qcBadge" aria-hidden="true">💗</div>
+    <p class="qc-head" id="qcHead">Love quest</p>
+    <div class="qc-meta"><span class="qc-tag" id="qcWho"></span><span class="qc-tag mood" id="qcMood"></span></div>
+    <p class="qc-text" id="qcText"></p>
+    <p class="qc-note" id="qcNote"></p>
     <div class="qc-actions" id="qcActions">
-      <button class="qc-pass" id="qcPass">Pass 💛</button>
-      <button class="qc-done" id="qcDone">Done <span class="chk">✓</span></button>
-      <button class="qc-close" id="qcClose" style="display:none">Close</button>
+      <button class="qc-pass" id="qcPass">Pass</button>
+      <button class="qc-done" id="qcDone">Done <span aria-hidden="true">💖</span></button>
+      <button class="qc-close" id="qcClose">Close</button>
     </div>
+    <p class="qc-fine" id="qcFine">Passing is always okay.</p>
   </section>
 </div>
 <div id="overlay"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="supabase-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -552,8 +700,9 @@ const LOVE_QUESTS_APART = {
     "Tell your partner the most irresistible thing about their voice.",
   ],
 };
-/* Heart tiles: extra quest triggers, chosen to never collide with snake/ladder ends */
-const QUEST_TILES = [7,15,25,36,49,58,70,88];
+/* Heart tiles: extra quest triggers — clear of every snake/ladder end AND of the drawn art,
+   so a heart is never hidden under a ladder or snake (15 and 49 used to be). */
+const QUEST_TILES = [7,13,25,36,46,58,70,88];
 /* Shuffled deck draw — no repeats until a full cycle, no back-to-back repeats across cycles */
 const _deck = {};
 function drawQuest(mode, pack){
@@ -572,26 +721,88 @@ function drawQuest(mode, pack){
   return deck[idx];
 }
 
-/* ---------- Persistence (mirrors snl_* keys) ---------- */
+/* ---------- Rules (pure — covered by tests/rules.test.js) ---------- */
+/* RULES:BEGIN */
+/* Where does a roll take you?  "locked": still waiting for a 6 (classic start).
+   "enter": first move onto the board.  "overshoot": needs an exact roll to land on 100. */
+function planMove(pos, roll, difficulty){
+  if (pos === 0){
+    if (difficulty === "Hard") return roll === 6 ? { kind:"enter", target:1 } : { kind:"locked", target:0 };
+    return { kind:"enter", target:roll };
+  }
+  if (pos + roll > 100) return { kind:"overshoot", target:pos, need:100 - pos };
+  return { kind:"move", target:pos + roll };
+}
+/* What happens on the square you land on? */
+function landOn(n){
+  const to = TRANSITIONS[n];
+  if (to == null) return { final:n, dir:null };
+  return { final:to, dir: to > n ? "ladder" : "snake" };
+}
+/* A 6 earns another roll — unless a snake or ladder already moved you. */
+function earnsExtraTurn(roll, jumped){ return roll === 6 && !jumped; }
+/* RULES:END */
+
+/* ---------- Persistence (snl_* keys are shared with cloud sync) ---------- */
 const get = (k,d)=>{ try{ const v=localStorage.getItem(k); return v===null?d:v; }catch{ return d; } };
 const set = (k,v)=>{ try{ localStorage.setItem(k,String(v)); }catch{} };
 
+const freshStats = ()=>({ 1:{ ladders:0, snakes:0, quests:0, passes:0 }, 2:{ ladders:0, snakes:0, quests:0, passes:0 } });
 const S = {
-  p1: { name:get("snl_p1_name",""), gender:get("snl_p1_gender","female"), color:"var(--p1)", position:0 },
-  p2: { name:get("snl_p2_name",""), gender:get("snl_p2_gender","male"),   color:"var(--p2)", position:0 },
+  p1: { name:get("snl_p1_name",""), gender:get("snl_p1_gender","female"), position:0 },
+  p2: { name:get("snl_p2_name",""), gender:get("snl_p2_gender","male"),   position:0 },
   ultimatePrompt: get("snl_final_prompt",""),
   musicEnabled: get("snl_music_enabled","true")==="true",
+  sfxEnabled: get("snl_sfx_enabled","true")==="true",
   loveMode: LOVE_QUESTS[get("snl_love_mode","Romantic")] ? get("snl_love_mode","Romantic") : "Romantic",
   difficulty: get("snl_difficulty","Easy")==="Hard" ? "Hard" : "Easy",
-  current: 1, winner:null, spinning:false, animating:false, setupOpen:false,
+  current:1, winner:null, spinning:false, animating:false,
+  round:1, log:[], activeQuest:null, mode:"local", myPlayer:null, questPack:"together",
+  stats: freshStats(),
 };
+const P = (i)=> i===1 ? S.p1 : S.p2;
+const other = (i)=> i===1 ? 2 : 1;
 function savePrefs(){
   set("snl_p1_name",S.p1.name); set("snl_p2_name",S.p2.name);
   set("snl_p1_gender",S.p1.gender); set("snl_p2_gender",S.p2.gender);
   set("snl_final_prompt",S.ultimatePrompt); set("snl_music_enabled",S.musicEnabled);
+  set("snl_sfx_enabled",S.sfxEnabled);
   set("snl_love_mode",S.loveMode); set("snl_difficulty",S.difficulty);
   if (window.Cloud) Cloud.schedulePush();
 }
+
+/* In-progress pass-and-play games survive a refresh, a locked phone or a closed tab. */
+const GAME_KEY = "snl_game_v1";
+function saveGame(){
+  if (S.mode!=="local") return;
+  try { localStorage.setItem(GAME_KEY, JSON.stringify({ v:1, p1:S.p1.position, p2:S.p2.position, current:S.current, round:S.round,
+    winner:S.winner, log:S.log, stats:S.stats, activeQuest:S.activeQuest })); } catch {}
+}
+function loadGame(){
+  try {
+    const g = JSON.parse(localStorage.getItem(GAME_KEY)||"null");
+    if (!g || g.v!==1) return false;
+    const pos = (n)=> Math.max(0, Math.min(100, Math.floor(+n||0)));
+    S.p1.position = pos(g.p1); S.p2.position = pos(g.p2);
+    S.current = g.current===2 ? 2 : 1;
+    S.round = Math.max(1, Math.floor(+g.round||1));
+    S.winner = (g.winner===1||g.winner===2) ? g.winner : null;
+    S.log = Array.isArray(g.log) ? g.log.slice(0,30) : [];
+    S.stats = (g.stats && g.stats[1] && g.stats[2]) ? g.stats : freshStats();
+    S.activeQuest = (g.activeQuest && typeof g.activeQuest.text==="string") ? g.activeQuest : null;
+    return true;
+  } catch { return false; }
+}
+function resetState(){
+  S.p1.position=0; S.p2.position=0; S.current=1; S.winner=null; S.spinning=false; S.animating=false;
+  S.round=1; S.log=[]; S.activeQuest=null; S.stats=freshStats();
+}
+
+/* ---------- Faces (stored in the existing "gender" field: female/male still work everywhere) ---------- */
+const FACES = [["female","👩"],["male","👨"],["person","🧑"],["female-m","👩🏽"],["male-m","👨🏽"],["person-m","🧑🏽"],
+  ["female-d","👩🏿"],["male-d","👨🏿"],["person-d","🧑🏿"],["female-l","👱‍♀️"],["male-b","🧔"],["female-r","👩‍🦰"],["male-c","👨‍🦱"]];
+const FACE = Object.fromEntries(FACES);
+const faceEmoji = (key)=> FACE[key] || "🧑";
 
 /* ---------- Avatar store (IndexedDB) ---------- */
 const AvatarDB = (()=>{ let dbp=null;
@@ -619,43 +830,54 @@ async function avatarSync(){
     } catch {}
   }
 }
-
 async function loadAvatars(){
   for (const i of [1,2]) {
-    let b = await AvatarDB.get("p"+i);
-    if (!b && window.Cloud && Cloud.isSignedIn()) { b = await Cloud.getPhoto("avatar-p"+i); if (b) await AvatarDB.put("p"+i, b); }
-    if (b) avatarURL[i] = URL.createObjectURL(b);
+    try {
+      let b = await AvatarDB.get("p"+i);
+      if (!b && window.Cloud && Cloud.isSignedIn()) { b = await Cloud.getPhoto("avatar-p"+i); if (b) await AvatarDB.put("p"+i, b); }
+      if (b){ if (avatarURL[i]) URL.revokeObjectURL(avatarURL[i]); avatarURL[i] = URL.createObjectURL(b); }
+    } catch {}
   }
 }
 
-/* ---------- Audio: synthesised romantic loop + SFX ---------- */
+/* ---------- Audio: synthesised romantic loop + SFX + haptics ---------- */
 const Music = (()=>{ let ctx=null, nodes=null;
   const ensure=()=>{ if(!ctx){ try{ ctx=new (window.AudioContext||window.webkitAudioContext)(); }catch{} } if(ctx&&ctx.state==="suspended")ctx.resume(); return ctx; };
-  function tone(f,t0,d,type,g){ const c=ensure(); if(!c)return; const o=c.createOscillator(),gn=c.createGain();
+  function tone(f,t0,d,type,g,dest){ const c=ensure(); if(!c)return; const o=c.createOscillator(),gn=c.createGain();
     o.type=type; o.frequency.value=f; gn.gain.setValueAtTime(0.0001,t0); gn.gain.linearRampToValueAtTime(g,t0+0.05); gn.gain.linearRampToValueAtTime(0.0001,t0+d);
-    o.connect(gn).connect(nodes?nodes.master:c.destination); o.start(t0); o.stop(t0+d+0.05); }
+    o.connect(gn).connect(dest||c.destination); o.start(t0); o.stop(t0+d+0.05); }
+  const fx = ()=> S.sfxEnabled ? ensure() : null;
   return {
     unlock:ensure,
     start(){ const c=ensure(); if(!c||nodes)return;
-      const master=c.createGain(); master.gain.value=S.musicEnabled?0.07:0.0001; master.connect(c.destination);
+      const master=c.createGain(); master.gain.value=S.musicEnabled?0.06:0.0001; master.connect(c.destination);
       nodes={master,id:null};
       // slow romantic waltz arpeggio: Am – F – C – G
       const chords=[[220,261.63,329.63],[174.61,220,261.63],[130.81,164.81,196],[196,246.94,293.66]];
       let bar=0;
-      const tick=()=>{ if(!nodes)return; const t=c.currentTime, ch=chords[bar%4];
-        ch.forEach((f,i)=>tone(f,t+i*0.42,1.15,"sine",1)); tone(ch[0]/2,t,1.4,"triangle",0.7); bar++; };
+      const tick=()=>{ if(!nodes||document.hidden)return; const t=c.currentTime, ch=chords[bar%4];
+        ch.forEach((f,i)=>tone(f,t+i*0.42,1.15,"sine",1,master)); tone(ch[0]/2,t,1.4,"triangle",0.7,master); bar++; };
       nodes.id=setInterval(tick,1400); tick(); },
-    setOn(on){ if(!nodes){ if(on)this.start(); return; } const c=ensure(); nodes.master.gain.setTargetAtTime(on?0.07:0.0001,c.currentTime,0.15); },
-    sfxClimb(){ const c=ensure(); if(!c)return; const t=c.currentTime; [392,523,659,784].forEach((f,i)=>tone(f,t+i*0.07,0.18,"triangle",0.16)); },
-    sfxSlide(){ const c=ensure(); if(!c)return; const t=c.currentTime; const o=c.createOscillator(),g=c.createGain();
-      o.type="sawtooth"; o.frequency.setValueAtTime(600,t); o.frequency.exponentialRampToValueAtTime(120,t+0.5);
-      g.gain.setValueAtTime(0.12,t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.5);
-      o.connect(g).connect(c.destination); o.start(t); o.stop(t+0.55); },
-    sfxStep(){ const c=ensure(); if(!c)return; tone(740,c.currentTime,0.05,"sine",0.1); },
-    sfxWin(){ const c=ensure(); if(!c)return; const t=c.currentTime; [523,659,784,1046,1318].forEach((f,i)=>tone(f,t+i*0.09,0.25,"triangle",0.18)); },
-    sfxLove(){ const c=ensure(); if(!c)return; const t=c.currentTime; [659,830,988].forEach((f,i)=>tone(f,t+i*0.1,0.3,"sine",0.14)); },
+    setOn(on){ if(!nodes){ if(on)this.start(); return; } const c=ensure(); nodes.master.gain.setTargetAtTime(on?0.06:0.0001,c.currentTime,0.15); },
+    sfxTick(){ const c=fx(); if(!c)return; tone(520+Math.random()*180,c.currentTime,0.035,"square",0.025); },
+    sfxLand(){ const c=fx(); if(!c)return; tone(330,c.currentTime,0.09,"triangle",0.12); },
+    sfxStep(){ const c=fx(); if(!c)return; tone(740,c.currentTime,0.05,"sine",0.08); },
+    sfxClimb(){ const c=fx(); if(!c)return; const t=c.currentTime; [392,523,659,784,988].forEach((f,i)=>tone(f,t+i*0.09,0.2,"triangle",0.14)); },
+    sfxSlide(){ const c=fx(); if(!c)return; const t=c.currentTime; const o=c.createOscillator(),g=c.createGain();
+      o.type="sine"; o.frequency.setValueAtTime(700,t); o.frequency.exponentialRampToValueAtTime(140,t+0.8);
+      g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(0.13,t+0.05); g.gain.exponentialRampToValueAtTime(0.0001,t+0.85);
+      o.connect(g).connect(c.destination); o.start(t); o.stop(t+0.9); },
+    sfxWin(){ const c=fx(); if(!c)return; const t=c.currentTime; [523,659,784,1046,1318].forEach((f,i)=>tone(f,t+i*0.11,0.3,"triangle",0.16)); },
+    sfxLove(){ const c=fx(); if(!c)return; const t=c.currentTime; [659,830,988].forEach((f,i)=>tone(f,t+i*0.1,0.32,"sine",0.12)); },
   };
 })();
+function buzz(p){ if (!S.sfxEnabled) return; try { navigator.vibrate && navigator.vibrate(p); } catch {} }
+const reducedMotion = ()=>{ try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
+
+/* Keep the screen awake while you play (shared phone on the coffee table). */
+let wakeLock=null;
+async function keepAwake(){ try { if (!wakeLock && navigator.wakeLock && !document.hidden){ wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release",()=>{ wakeLock=null; }); } } catch {} }
+document.addEventListener("visibilitychange",()=>{ if (!document.hidden && (S.p1.position||S.p2.position) && !S.winner) keepAwake(); });
 
 /* ---------- Board geometry ---------- */
 const numAt = (rowTop,col) => { const rb=9-rowTop, even=rb%2===0; return even? rb*10+col+1 : rb*10+(9-col)+1; };
@@ -663,226 +885,236 @@ function cellCenter(n){ // % coords of tile centre
   const z=n-1, rb=Math.floor(z/10), rowTop=9-rb, pos=z%10, col=(rb%2===0)?pos:9-pos;
   return { x:(col+0.5)*10, y:(rowTop+0.5)*10 };
 }
+const cub = (p0,p1,p2,p3,t)=>{ const u=1-t; return u*u*u*p0 + 3*u*u*t*p1 + 3*u*t*t*p2 + t*t*t*p3; };
+function snakeGeom(from){
+  const a=cellCenter(+from), b=cellCenter(SNAKES[from]);
+  const mx=(a.x+b.x)/2, my=(a.y+b.y)/2, dx=b.x-a.x, dy=b.y-a.y, len=Math.hypot(dx,dy), px=-dy/len, py=dx/len, amp=Math.min(8,len*0.22);
+  return { a, b, mx, my, c1x:a.x+dx*0.25+px*amp, c1y:a.y+dy*0.25+py*amp, c2x:a.x+dx*0.75-px*amp, c2y:a.y+dy*0.75-py*amp };
+}
+function snakePoint(g,t){ // follows the drawn path: head → tail
+  if (t<0.5){ const u=t*2; return { x:cub(g.a.x,g.c1x,g.mx,g.mx,u), y:cub(g.a.y,g.c1y,g.my,g.my,u) }; }
+  const u=(t-0.5)*2; return { x:cub(g.mx,g.mx,g.c2x,g.b.x,u), y:cub(g.my,g.my,g.c2y,g.b.y,u) };
+}
 
 const el=(t,c,h)=>{ const e=document.createElement(t); if(c)e.className=c; if(h!=null)e.innerHTML=h; return e; };
 const esc=(t)=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const delay=(ms)=>new Promise(r=>setTimeout(r,ms));
-
-
-/* ---------- Surprises (sweet on-demand prompts) ---------- */
-const SURPRISES = [
-  "Swap a genuine compliment right now — no take-backs.",
-  "Partner picks: a 20-second hug or a slow kiss. Deliver it.",
-  "Tell your partner one tiny thing they did today that you appreciated.",
-  "Plan one nice thing you'll do for each other this week. Say it out loud.",
-  "Trade phones for 10 seconds and set each other's wallpaper to anything sweet.",
-  "Whoever spun last gives the other a 30-second shoulder rub.",
-  "Name a song that's 'yours' and hum four seconds of it together.",
-  "Make eye contact and each say one word that describes how you feel right now.",
-  "One of you grants the other a single small wish for the rest of the evening.",
-  "Reenact your happy-dance from the best news you ever shared.",
-  "Loser of the next roll owes the winner one cup of tea, on demand.",
-  "Take a quick selfie together making your silliest matching face.",
-];
+const HEART_SVG = (cls)=>`<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><use href="#heart"/></svg>`;
+const ICON = {
+  x:'<svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  cam:'<svg class="i" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+  share:'<svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v7h14v-7"/></svg>',
+  copy:'<svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg>',
+  chev:'<svg class="i chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
+};
 
 /* ---------- Build board DOM + SVG art ---------- */
-const boardEl = document.getElementById("board");
+const boardEl = document.getElementById("board"), pawnLayer = document.getElementById("pawnLayer");
+const SNAKE_SKINS = [
+  { line:"#b8285a", from:"#e8467c", to:"#ff9fbf", head:"#e04d80" },
+  { line:"#5f3497", from:"#8a52c8", to:"#c9a6ef", head:"#9058cf" },
+];
 function buildBoard(){
   boardEl.innerHTML="";
   for (let r=0;r<10;r++) for (let c=0;c<10;c++){
-    const n = numAt(r,c);
-    const t = el("div","tile"+((r+c)%2?" alt":"")+(QUEST_TILES.includes(n)?" qt":"")+(n===100?" t100":""));
-    t.innerHTML = `<span class="num">${n}</span>${QUEST_TILES.includes(n)?'<span class="love">💗</span>':''}`;
+    const n = numAt(r,c), heart = QUEST_TILES.includes(n);
+    const t = el("div","tile"+((r+c)%2?" alt":"")+(heart?" qt":"")+(n===100?" t100":"")+(n===1?" t1":""));
+    t.innerHTML = `<span class="num">${n}</span>${heart||n===100?HEART_SVG("love"):""}${n===1?'<span class="start">Start</span>':""}`;
     boardEl.appendChild(t);
   }
   const svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
   svg.setAttribute("viewBox","0 0 100 100"); svg.setAttribute("preserveAspectRatio","none"); svg.classList.add("art");
-  let art="";
+  let defs="", art="";
+  // Ladders: warm timber rails with highlights and evenly spaced rungs
   for (const [f,to] of Object.entries(LADDERS)){
     const a=cellCenter(+f), b=cellCenter(to);
-    const dx=b.x-a.x, dy=b.y-a.y, len=Math.hypot(dx,dy), ux=dx/len, uy=dy/len, px=-uy, py=ux, w=1.8;
-    const rail=(s)=>`M${a.x+px*s} ${a.y+py*s} L${b.x+px*s} ${b.y+py*s}`;
-    art+=`<path d="${rail(w)}" stroke="#a06d3c" stroke-width="1.25" fill="none" stroke-linecap="round"/>`;
-    art+=`<path d="${rail(-w)}" stroke="#a06d3c" stroke-width="1.25" fill="none" stroke-linecap="round"/>`;
-    art+=`<path d="${rail(w)}" stroke="#d59c64" stroke-width="0.5" fill="none" stroke-linecap="round"/>`;
-    art+=`<path d="${rail(-w)}" stroke="#d59c64" stroke-width="0.5" fill="none" stroke-linecap="round"/>`;
-    const rungs=Math.max(3,Math.floor(len/5));
+    const dx=b.x-a.x, dy=b.y-a.y, len=Math.hypot(dx,dy), ux=dx/len, uy=dy/len, px=-uy, py=ux, w=1.75;
+    const s=0.8; // extend slightly past the tile centres so the ends feel planted
+    const A={x:a.x-ux*s,y:a.y-uy*s}, B={x:b.x+ux*s,y:b.y+uy*s};
+    const rail=(o)=>`M${A.x+px*o} ${A.y+py*o} L${B.x+px*o} ${B.y+py*o}`;
+    const rungs=Math.max(3,Math.round(len/4.6));
     for(let i=1;i<rungs;i++){ const t=i/rungs, cx=a.x+dx*t, cy=a.y+dy*t;
-      art+=`<line x1="${cx+px*w}" y1="${cy+py*w}" x2="${cx-px*w}" y2="${cy-py*w}" stroke="#bd8550" stroke-width="0.95" stroke-linecap="round"/>`; }
+      art+=`<line x1="${cx+px*w}" y1="${cy+py*w}" x2="${cx-px*w}" y2="${cy-py*w}" stroke="#a8713d" stroke-width="1.05" stroke-linecap="round"/>`;
+      art+=`<line x1="${cx+px*w*.8}" y1="${cy+py*w*.8-.2}" x2="${cx-px*w*.8}" y2="${cy-py*w*.8-.2}" stroke="#e7b47a" stroke-width="0.35" stroke-linecap="round"/>`; }
+    for (const o of [w,-w]){
+      art+=`<path d="${rail(o)}" stroke="#8d5a2b" stroke-width="1.35" fill="none" stroke-linecap="round"/>`;
+      art+=`<path d="${rail(o)}" stroke="#d29a5e" stroke-width="0.85" fill="none" stroke-linecap="round"/>`;
+      art+=`<path d="${rail(o-0.18)}" stroke="#f2c891" stroke-width="0.28" fill="none" stroke-linecap="round" opacity=".9"/>`;
+    }
   }
-  for (const [f,to] of Object.entries(SNAKES)){
-    const a=cellCenter(+f), b=cellCenter(to);
-    const mx=(a.x+b.x)/2, my=(a.y+b.y)/2, dx=b.x-a.x, dy=b.y-a.y, len=Math.hypot(dx,dy), px=-dy/len, py=dx/len, amp=Math.min(8,len*0.22);
-    const c1x=a.x+dx*0.25+px*amp, c1y=a.y+dy*0.25+py*amp, c2x=a.x+dx*0.75-px*amp, c2y=a.y+dy*0.75-py*amp;
-    const d=`M${a.x} ${a.y} C${c1x} ${c1y} ${mx} ${my} ${mx} ${my} S${c2x} ${c2y} ${b.x} ${b.y}`;
-    art+=`<path d="${d}" stroke="#cf3f6e" stroke-width="2.7" fill="none" stroke-linecap="round" opacity="0.95"/>`;
-    art+=`<path d="${d}" stroke="#e85d86" stroke-width="1.9" fill="none" stroke-linecap="round"/>`;
-    art+=`<path d="${d}" stroke="#ff8fb1" stroke-width="0.6" fill="none" stroke-linecap="round" opacity="0.7"/>`;
-    art+=`<circle cx="${b.x}" cy="${b.y}" r="0.9" fill="#cf3f6e"/>`; // tail tip
-  }
-  svg.innerHTML = art;
-  boardEl.appendChild(svg);
-  // snake heads as heart-eyes emoji at the start tile
+  // Snakes: gradient bodies with belly spots and a friendly, blushing head
+  let k=0;
   for (const f of Object.keys(SNAKES)){
-    const a=cellCenter(+f);
-    const h=el("div","snake-head"); h.textContent="😍";
-    h.style.left=`calc(${a.x}% - 1.9%)`; h.style.top=`calc(${a.y}% - 1.9%)`;
-    boardEl.appendChild(h);
+    const g=snakeGeom(f), sk=SNAKE_SKINS[k%2], id="sg"+k; k++;
+    const d=`M${g.a.x} ${g.a.y} C${g.c1x} ${g.c1y} ${g.mx} ${g.my} ${g.mx} ${g.my} S${g.c2x} ${g.c2y} ${g.b.x} ${g.b.y}`;
+    defs+=`<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${g.a.x}" y1="${g.a.y}" x2="${g.b.x}" y2="${g.b.y}"><stop offset="0" stop-color="${sk.from}"/><stop offset="1" stop-color="${sk.to}"/></linearGradient>`;
+    art+=`<path d="${d}" stroke="${sk.line}" stroke-width="3.1" fill="none" stroke-linecap="round"/>`;
+    art+=`<path d="${d}" stroke="url(#${id})" stroke-width="2.3" fill="none" stroke-linecap="round"/>`;
+    art+=`<path d="${d}" stroke="#fff" stroke-width="0.75" fill="none" stroke-linecap="round" stroke-dasharray="0.01 2.1" opacity=".55"/>`;
+    const ang=Math.atan2(g.a.y-g.c1y, g.a.x-g.c1x)*180/Math.PI;
+    art+=`<g transform="translate(${g.a.x} ${g.a.y}) rotate(${ang})">
+      <path d="M2.4 0 h1.1 l.55 -.4 M3.5 0 l.55 .4" stroke="#f25287" stroke-width=".3" fill="none" stroke-linecap="round"/>
+      <ellipse cx=".3" cy="0" rx="2.55" ry="2.05" fill="${sk.line}"/>
+      <ellipse cx=".3" cy="0" rx="2.2" ry="1.72" fill="${sk.head}"/>
+      <circle cx="1.05" cy="-.85" r=".62" fill="#fff"/><circle cx="1.05" cy=".85" r=".62" fill="#fff"/>
+      <circle cx="1.25" cy="-.85" r=".32" fill="#2b0f20"/><circle cx="1.25" cy=".85" r=".32" fill="#2b0f20"/>
+      <circle cx="-.2" cy="-1.2" r=".38" fill="#ffc2d6" opacity=".85"/><circle cx="-.2" cy="1.2" r=".38" fill="#ffc2d6" opacity=".85"/>
+    </g>`;
   }
+  svg.innerHTML = `<defs>${defs}</defs>${art}`;
+  boardEl.appendChild(svg);
   // pawns (map-pins; face/photo lives in the bulb)
+  pawnLayer.innerHTML="";
   for (const i of [1,2]){
-    const p = el("div",`pawn p${i}`); p.id="pawn"+i;
+    const p = el("div",`pawn p${i} home`); p.id="pawn"+i;
     p.innerHTML = `<span class="tip"></span><span class="pin"><span class="pin-face"></span></span>`;
-    boardEl.appendChild(p);
+    pawnLayer.appendChild(p);
   }
   paintPawns();
 }
+/* Remote play: photos live on each device and aren't shared, so both sides show chosen faces instead. */
 function pawnFace(i){
-  const pl = i===1?S.p1:S.p2;
-  if (avatarURL[i]) return `<img src="${avatarURL[i]}" alt="">`;
-  return pl.gender==="female" ? "👩" : "👨";
+  if (avatarURL[i] && S.mode!=="remote") return `<img src="${avatarURL[i]}" alt="">`;
+  return faceEmoji(P(i).gender);
+}
+function placePawn(i, x, y){
+  const p=document.getElementById("pawn"+i); if(!p) return;
+  p.style.left = `calc(${x}% - 4.5%)`; p.style.top = `calc(${y}% - 11%)`;
 }
 function paintPawns(){
   for (const i of [1,2]){
-    const pl=i===1?S.p1:S.p2, p=document.getElementById("pawn"+i);
+    const pl=P(i), p=document.getElementById("pawn"+i);
     if (!p) continue;
     const face=p.querySelector(".pin-face"); if (face) face.innerHTML = pawnFace(i);
     p.classList.toggle("active", S.current===i && !S.winner);
+    p.classList.toggle("home", pl.position===0);
     const n = Math.max(1, pl.position||1);
     const {x,y}=cellCenter(n);
-    const off = (S.p1.position===S.p2.position) ? (i===1?-2.4:2.4) : 0;
-    p.style.left = `calc(${x+off}% - 4.5%)`;
-    p.style.top  = `calc(${y}% - 11%)`;
-    p.style.opacity = pl.position===0 ? 0.5 : 1;
+    const shared = Math.max(1,S.p1.position||1)===Math.max(1,S.p2.position||1);
+    placePawn(i, x + (shared ? (i===1?-2.4:2.4) : 0), y);
   }
+  boardEl.setAttribute("aria-label", `Game board. ${name(1)} on ${S.p1.position?("square "+S.p1.position):"the start"}, ${name(2)} on ${S.p2.position?("square "+S.p2.position):"the start"}.`);
 }
 
-/* ---------- Game log ---------- */
-const LOG_ICON = { dice:"🎲", ladder:"🪜", snake:"🐍", heart:"💗", turn:"•", win:"🏆", surprise:"🎁", challenge:"💞" };
+/* ---------- Game log ("game story") ---------- */
+const LOG_ICON = { dice:"🎲", ladder:"🪜", snake:"🐍", heart:"💗", turn:"✨", win:"🏆", quest:"💖", start:"💞" };
 function logEvent(kind, title, sub){
   S.log.unshift({ kind, title, sub:sub||"", ts:Date.now() });
-  if (S.log.length>14) S.log.length=14;
-  renderLog();
+  if (S.log.length>30) S.log.length=30;
+  renderLog(true);
 }
 function relTime(ts){
   const s=Math.floor((Date.now()-ts)/1000);
-  if (s<8) return "Just now";
+  if (s<10) return "just now";
   if (s<60) return s+"s ago";
   const m=Math.floor(s/60); if (m<60) return m+"m ago";
   const h=Math.floor(m/60); if (h<24) return h+"h ago";
   return Math.floor(h/24)+"d ago";
 }
 function highlightNums(t){ return esc(t).replace(/(\b\d+\b)/g, "<em>$1</em>"); }
-function renderLog(){
+function renderLog(fresh){
   const wrap=document.getElementById("lastMove"); if(!wrap) return;
   const e=S.log[0];
   if (!e){ wrap.innerHTML=""; return; }
   const sub = e.sub ? ` · ${esc(e.sub)}` : "";
-  wrap.innerHTML = `<span class="lm-ic">${LOG_ICON[e.kind]||"•"}</span><span class="lm-tx"><b>${highlightNums(e.title)}</b>${sub}</span>`;
+  wrap.innerHTML = `<span class="lm-ic" aria-hidden="true">${LOG_ICON[e.kind]||"•"}</span><span class="lm-tx"><b>${highlightNums(e.title)}</b>${sub}</span>`;
+  if (fresh){ wrap.classList.remove("fresh"); void wrap.offsetWidth; wrap.classList.add("fresh"); }
 }
 
-/* ---------- Status pills ---------- */
-function renderPills(){
-  const rp=document.getElementById("roundPill"); if(rp) rp.textContent=`Round ${S.round}`;
-  const up=document.getElementById("upPill");
-  if(up){
-    if (S.winner) up.innerHTML=`<span class="ic">🏆</span> ${esc(name(S.winner))} wins!`;
-    else {
-      const cur = S.current===1?S.p1.position:S.p2.position;
-      if ((cur||0)===0) up.innerHTML=`<span class="ic">✦</span> ${esc(name(S.current))}, ${esc(startRule())}`;
-      else up.innerHTML=`<span class="ic">✦</span> You're up, ${esc(name(S.current))}`;
-    }
-  }
+/* ---------- Status ---------- */
+const MOODS = { Romantic:{ e:"💗", d:"Sweet, sincere and close." }, Fun:{ e:"😜", d:"Silly dares and big laughs." }, Spicy:{ e:"🔥", d:"Flirty — for grown-ups only." } };
+function name(i){ const n=P(i).name; return n || (S.mode==="remote" && i!==S.myPlayer ? "Your partner" : "Player "+i); }
+function startRule(){ return S.difficulty==="Hard" ? "roll a 6 to start" : "roll to start"; }
+function statusText(){
+  if (S.winner) return `🏆 ${esc(name(S.winner))} wins!`;
+  const i=S.current, dot=`<span class="dot" style="background:var(--p${i})"></span>`;
+  if (S.mode==="remote" && S.current!==S.myPlayer) return `${dot}Waiting for ${esc(name(i))}…`;
+  if (S.spinning) return `${dot}Rolling…`;
+  const you = S.mode==="remote" ? "Your turn" : `${esc(name(i))}'s turn`;
+  if ((P(i).position||0)===0) return `${dot}${S.mode==="remote" ? "You're up" : esc(name(i))} — ${startRule()}`;
+  return `${dot}${you}`;
 }
-
-/* ---------- Quest card ---------- */
-const QC = {
-  tile:      { head:"💕 You landed on a heart! 💕", note:"" },
-  ladder:    { head:"🪜 Ladder of love! 🪜",        note:"You climbed — celebrate it together." },
-  snake:     { head:"🐍 Snake's forfeit 🐍",        note:"You slid down — make it up to your partner." },
-  challenge: { head:"💞 Challenge drawn 💞",         note:"" },
-  surprise:  { head:"🎁 A little surprise 🎁",       note:"" },
-};
-function renderQuestCard(head, text, who, note, controllable){
-  document.getElementById("qcHead").innerHTML = head;
-  document.getElementById("qcText").textContent = text;
-  const whoEl=document.getElementById("qcWho");
-  whoEl.innerHTML = who ? `💌 ${esc(who)}, this one's yours` : "";
-  whoEl.style.display = who ? "inline-block" : "none";
-  const noteEl=document.getElementById("qcNote");
-  noteEl.textContent = note||""; noteEl.style.display = note ? "block" : "none";
-  document.getElementById("qcActions").style.display = "flex";
-  document.getElementById("qcPass").style.display  = controllable ? "" : "none";
-  document.getElementById("qcDone").style.display  = controllable ? "" : "none";
-  document.getElementById("qcClose").style.display = controllable ? "none" : "";
+function renderStatus(){
+  document.getElementById("statusText").innerHTML = statusText();
+  document.getElementById("roundChip").textContent = `Round ${S.round}`;
+  const m=MOODS[S.loveMode]||MOODS.Romantic;
+  document.getElementById("moodChip").innerHTML = `<span aria-hidden="true">${m.e}</span>${S.loveMode}<span class="caret" aria-hidden="true">▾</span>`;
 }
-function showQuestPopup(){ const b=document.getElementById("questBack"); if(b) b.classList.add("show"); }
-function hideQuestPopup(){ const b=document.getElementById("questBack"); if(b) b.classList.remove("show"); }
-/* No quest active → popup stays hidden. */
-function questIntro(){ hideQuestPopup(); }
-function showQuest(text, kind="tile", who="", actor=null){
-  Music.sfxLove();
-  const f = QC[kind] || QC.tile;
-  S.activeQuest = { text, kind, who, actor: actor==null ? S.current : actor };
-  renderQuestCard(f.head.toUpperCase(), text, who, f.note, questControllable());
-  showQuestPopup();
-  const card=document.getElementById("questCard");
-  if (card){ card.classList.remove("flash"); try{ void card.offsetWidth; }catch{} card.classList.add("flash"); }
-}
-function clearQuest(){ S.activeQuest=null; hideQuestPopup(); }
-/* Remote: only the player who triggered a quest can tick it off (the partner gets a Close). Pass-and-play: anyone. */
-function questControllable(){
-  if (S.mode!=="remote") return true;
-  return !!(S.activeQuest && S.activeQuest.actor===S.myPlayer);
-}
-/* Re-render the popup from current state (used after a remote snapshot arrives). */
-function renderQuestFromState(){
-  if (!S.activeQuest){ hideQuestPopup(); return; }
-  const q=S.activeQuest, f=QC[q.kind]||QC.tile;
-  renderQuestCard(f.head.toUpperCase(), q.text, q.who, f.note, questControllable());
-  showQuestPopup();
-}
-
-/* ---------- Status helpers ---------- */
-function startRule(){ return S.difficulty==="Hard" ? "spin a 6 to start" : "spin anything to start"; }
-function name(i){ return (i===1?S.p1.name:S.p2.name) || ("Player "+i); }
-function setHint(t){ const up=document.getElementById("upPill"); if(up) up.innerHTML=`<span class="ic">✦</span> ${esc(t)}`; }
 function paintDock(){
   for (const i of [1,2]){
-    const pl=i===1?S.p1:S.p2;
+    const pl=P(i);
     const slot=document.getElementById("dockP"+i); if(!slot) continue;
     const isTurn = S.current===i && !S.winner;
     const won = S.winner===i;
     const sq = Math.max(0, pl.position||0);
-    const pct = Math.max(0, Math.min(100, sq));
+    const mine = S.mode==="remote" && S.myPlayer===i;
+    const sub = won ? "🏆 Winner" : isTurn ? (S.mode==="remote" && !mine ? "Their roll" : "Your roll") : (sq ? "Square "+sq : "At the start");
     slot.className = `dock-player p${i}${isTurn?" active":""}`;
     slot.innerHTML = `
-      <span class="dp-av">${pawnFace(i)}</span>
+      <span class="dp-avw"><span class="dp-av" aria-hidden="true">${pawnFace(i)}</span>${mine?'<span class="dp-you">You</span>':""}</span>
       <span class="dp-info">
         <span class="dp-name">${esc(name(i))}</span>
-        <span class="dp-sq">${won ? "🏆 Winner" : isTurn ? "Your turn" : "Square "+sq}</span>
-        <span class="dp-bar"><span class="dp-fill" style="width:${pct}%"></span></span>
+        <span class="dp-sq">${sub}</span>
+        <span class="dp-bar"><span class="dp-fill" style="width:${sq}%"></span></span>
       </span>`;
   }
 }
-function paintStatus(){
-  for (const i of [1,2]){
-    const pl=i===1?S.p1:S.p2;
-    const slot=document.getElementById("slotP"+i); if(!slot) continue;
-    const isTurn = S.current===i && !S.winner;
-    const sq = Math.max(0, pl.position||0);
-    slot.className = `prow ${i===1?"one":"two"}${isTurn?" active":""}`;
-    slot.innerHTML = `
-      <span class="pavatar ${i===1?"one":"two"}">${pawnFace(i)}</span>
-      <span class="pinfo"><b>${esc(name(i))}</b>${isTurn?'<span class="turn-badge">Your turn</span>':""}</span>
-      <span class="psquare"><small>Square</small>
-        <span class="snum">${sq} <span class="pinmark ${i===1?"one":"two"}">📍</span></span></span>`;
-  }
-  paintDock();
-  if (typeof dieEl !== "undefined" && dieEl) dieEl.classList.toggle("done", !!S.winner);
-  renderPills();
+function paintDie(){
+  const lab=document.getElementById("rollLabel");
+  const waiting = S.mode==="remote" && S.current!==S.myPlayer && !S.winner;
+  dieEl.classList.toggle("done", !!S.winner);
+  dieEl.classList.toggle("waiting", waiting);
+  dieEl.classList.toggle("ready", !S.winner && !waiting && !S.spinning && !S.animating);
+  lab.classList.toggle("dim", !!S.winner || waiting);
+  lab.textContent = S.winner ? "Game over" : waiting ? "Their turn" : S.spinning ? "Rolling…" : (S.animating ? "Moving…" : "Tap to roll");
+  dieEl.setAttribute("aria-label", S.winner ? "Game over" : waiting ? `Waiting for ${name(S.current)}` : `Roll the die for ${name(S.current)}`);
 }
-function renderAll(){ paintPawns(); paintStatus(); renderLog(); renderPills(); paintTurnLock(); }
+function renderAll(){ paintPawns(); paintDock(); renderStatus(); renderLog(); paintDie(); }
+function pulseActive(){
+  const c=document.getElementById("dockP"+S.current); if(!c) return;
+  c.classList.remove("pulse"); void c.offsetWidth; c.classList.add("pulse");
+}
+
+/* ---------- Quest card ---------- */
+const QC = {
+  tile:   { head:"You landed on a heart", badge:"💗", note:"" },
+  ladder: { head:"Ladder of love",        badge:"🪜", note:"You climbed — celebrate it together." },
+  snake:  { head:"Snake's forfeit",       badge:"🐍", note:"You slid down — make it up to your partner." },
+};
+function questControllable(){
+  if (S.mode!=="remote") return true;
+  return !!(S.activeQuest && S.activeQuest.actor===S.myPlayer);
+}
+function renderQuestCard(){
+  const q=S.activeQuest; if(!q) return;
+  const f=QC[q.kind]||QC.tile, ctl=questControllable();
+  const card=document.getElementById("questCard");
+  card.className = "quest-card " + (q.kind||"tile");
+  document.getElementById("qcBadge").textContent = f.badge;
+  document.getElementById("qcHead").textContent = f.head;
+  document.getElementById("qcText").textContent = q.text;
+  const who=document.getElementById("qcWho");
+  who.textContent = q.who ? (ctl || S.mode!=="remote" ? `💌 ${q.who}, this one's yours` : `💌 ${q.who}'s quest`) : "";
+  who.style.display = q.who ? "" : "none";
+  const m=MOODS[q.mood||S.loveMode]; const md=document.getElementById("qcMood");
+  md.textContent = m ? `${m.e} ${q.mood||S.loveMode}` : ""; md.style.display = m ? "" : "none";
+  const note=document.getElementById("qcNote"); note.textContent=f.note; note.style.display=f.note?"":"none";
+  document.getElementById("qcActions").classList.toggle("single", !ctl);
+  document.getElementById("qcPass").style.display  = ctl ? "" : "none";
+  document.getElementById("qcDone").style.display  = ctl ? "" : "none";
+  document.getElementById("qcClose").style.display = ctl ? "none" : "";
+  document.getElementById("qcFine").textContent = ctl ? "Passing is always okay." : "They'll tick it off on their phone.";
+}
+function showQuestPopup(){ document.getElementById("questBack").classList.add("show"); setTimeout(()=>{ const b=questControllable()?document.getElementById("qcDone"):document.getElementById("qcClose"); try{ b.focus({preventScroll:true}); }catch{} }, 60); }
+function hideQuestPopup(){ document.getElementById("questBack").classList.remove("show"); }
+const questShown = ()=> document.getElementById("questBack").classList.contains("show");
+function showQuest(text, kind, who, actor){
+  Music.sfxLove(); buzz([15,60,15]);
+  S.activeQuest = { text, kind, who, actor: actor==null ? S.current : actor, mood:S.loveMode };
+  renderQuestCard(); showQuestPopup();
+}
+function clearQuest(){ S.activeQuest=null; hideQuestPopup(); }
+function renderQuestFromState(){ if (!S.activeQuest){ hideQuestPopup(); return; } renderQuestCard(); showQuestPopup(); }
 
 /* ===================== Remote play: sync layer ===================== */
 /* A full game snapshot is the unit of sync — tiny and desync-proof. */
@@ -892,7 +1124,7 @@ function snapshot(){
     p2:{ name:S.p2.name, gender:S.p2.gender, position:S.p2.position },
     current:S.current, round:S.round, winner:S.winner,
     loveMode:S.loveMode, difficulty:S.difficulty, ultimatePrompt:S.ultimatePrompt,
-    questPack:S.questPack,
+    questPack:S.questPack, stats:S.stats,
     activeQuest:S.activeQuest, log:S.log,
   };
 }
@@ -901,6 +1133,7 @@ function applySnapshot(g){
   if (!g) return;
   applyingRemote=true;
   try{
+    const before = { p1:S.p1.position, p2:S.p2.position, current:S.current };
     if (g.p1){ S.p1.name=g.p1.name??S.p1.name; S.p1.gender=g.p1.gender||S.p1.gender; S.p1.position=g.p1.position??S.p1.position; }
     if (g.p2){ S.p2.name=g.p2.name??S.p2.name; S.p2.gender=g.p2.gender||S.p2.gender; S.p2.position=g.p2.position??S.p2.position; }
     if (g.current) S.current=g.current;
@@ -909,14 +1142,18 @@ function applySnapshot(g){
     if (g.questPack==="together"||g.questPack==="apart") S.questPack=g.questPack;
     if (g.difficulty==="Easy"||g.difficulty==="Hard") S.difficulty=g.difficulty;
     if (g.ultimatePrompt!==undefined) S.ultimatePrompt=g.ultimatePrompt;
+    if (g.stats && g.stats[1] && g.stats[2]) S.stats=g.stats;
     if (Array.isArray(g.log)) S.log=g.log;
+    const hadQuest = S.activeQuest && S.activeQuest.text;
     S.activeQuest = g.activeQuest || null;
     const newWin = g.winner && g.winner!==S.winner;
     S.winner = g.winner || null;
-    showDie(1);
     renderAll();
-    renderQuestFromState();
-    if (newWin){ confetti(); winModal(name(S.winner)); }
+    if (!S.activeQuest || S.activeQuest.text!==hadQuest) renderQuestFromState();
+    else if (questShown()) renderQuestCard();
+    if (S.current!==before.current) pulseActive();
+    if (S.p1.position!==before.p1 || S.p2.position!==before.p2) Music.sfxStep();
+    if (newWin){ Music.sfxWin(); confetti(); winSheet(); }
   } finally { applyingRemote=false; }
 }
 /* Broadcast the current state to the partner — no-op outside remote play. */
@@ -927,16 +1164,7 @@ function rbroadcast(){
 }
 /* This device may roll only on its own turn when playing remotely. */
 function canActNow(){ return S.mode!=="remote" || (S.current===S.myPlayer && !S.winner); }
-/* Lock the die + show a waiting hint while it is the partner's turn. */
-function paintTurnLock(){
-  if (typeof dieEl==="undefined" || !dieEl) return;
-  if (S.mode!=="remote"){ dieEl.classList.remove("waiting"); return; }
-  const mine = S.current===S.myPlayer && !S.winner;
-  dieEl.classList.toggle("waiting", !mine);
-  if (!mine && !S.winner) setHint(`Waiting for ${name(S.current)} to roll…`);
-}
 
-/* ---------- Game flow ---------- */
 /* ---------- Dice ---------- */
 const pipsEl=document.getElementById("pips"), dieEl=document.getElementById("die");
 const PIP_MAP={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
@@ -944,216 +1172,217 @@ for(let i=0;i<9;i++) pipsEl.appendChild(el("span","pip"));
 function showDie(v){ [...pipsEl.children].forEach((p,i)=>p.classList.toggle("on", PIP_MAP[v].includes(i))); }
 showDie(1);
 
+/* ---------- Movement ---------- */
 async function hopTo(i, from, to, stepMs){
-  S.animating=true;
   const step = to>from?1:-1;
   const pawnEl = document.getElementById("pawn"+i);
   for (let pos=from+step; step>0?pos<=to:pos>=to; pos+=step){
-    (i===1?S.p1:S.p2).position=pos; Music.sfxStep(); paintPawns(); paintStatus();
-    if (pawnEl){ pawnEl.classList.remove("hop"); try{ void pawnEl.offsetWidth; }catch{} pawnEl.classList.add("hop"); }
-    await delay(stepMs);
+    P(i).position=pos; Music.sfxStep(); paintPawns(); paintDock();
+    if (pawnEl){ pawnEl.classList.remove("hop"); void pawnEl.offsetWidth; pawnEl.classList.add("hop"); }
+    await delay(reducedMotion() ? 20 : stepMs);
   }
   if (pawnEl) pawnEl.classList.remove("hop");
-  S.animating=false;
 }
-async function resolveTransition(i, at){
-  const to=TRANSITIONS[at];
-  if (to==null) return { finalPos:at, jumped:false, dir:null };
-  const dir = to>at ? "ladder" : "snake";
-  dir==="ladder" ? Music.sfxClimb() : Music.sfxSlide();
-  const pawnEl = document.getElementById("pawn"+i);
-  if (pawnEl) pawnEl.classList.add(dir==="ladder"?"climb":"slide");
-  await hopTo(i, at, to, dir==="ladder"?90:60);   // snakes feel fast, ladders triumphant
-  if (pawnEl) pawnEl.classList.remove("climb","slide");
-  return { finalPos:to, jumped:true, dir };
+/* Ride the ladder or snake along its drawn path instead of hopping square by square. */
+function ride(i, from, to, dir){
+  return new Promise((res)=>{
+    const pawnEl=document.getElementById("pawn"+i);
+    const g = dir==="snake" ? snakeGeom(from) : null, a=cellCenter(from), b=cellCenter(to);
+    const dur = reducedMotion() ? 1 : (dir==="ladder" ? 760 : 980);
+    dir==="ladder" ? Music.sfxClimb() : Music.sfxSlide();
+    buzz(dir==="ladder" ? [10,50,10,50,10] : [60]);
+    if (pawnEl) pawnEl.classList.add("free", dir==="ladder"?"climb":"slide");
+    const t0=performance.now();
+    const frame=(now)=>{
+      const k=Math.min(1,(now-t0)/dur);
+      const e = dir==="ladder" ? (k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2) : k*k*(3-2*k);
+      const p = g ? snakePoint(g,e) : { x:a.x+(b.x-a.x)*e, y:a.y+(b.y-a.y)*e };
+      placePawn(i, p.x, p.y);
+      if (k<1) requestAnimationFrame(frame);
+      else {
+        P(i).position=to;
+        if (pawnEl) pawnEl.classList.remove("free","climb","slide");
+        paintPawns(); paintDock(); res();
+      }
+    };
+    requestAnimationFrame(frame);
+  });
 }
-function finishTurn(keep, actor){
+
+function finishTurn(keep){
   if (keep){
-    logEvent("turn", `${actor} goes again`, "rolled a 6 ✨");
+    if (S.log[0]) S.log[0].sub = (S.log[0].sub ? S.log[0].sub+" · " : "") + "rolls again ✨";
   } else {
-    S.current = S.current===1?2:1;
+    S.current = other(S.current);
     if (S.current===1) S.round++;
-    logEvent("turn", `${name(S.current)}'s turn`, "");
   }
-  paintPawns(); paintStatus(); renderPills(); paintTurnLock();
-  rbroadcast();
+  S.animating=false;
+  renderAll(); pulseActive(); saveGame(); rbroadcast();
 }
-function winModal(actor){
-  const back=el("div","modal-back"), box=el("div","modal quest-card modalq");
-  box.innerHTML=`<p class="win-title">🎉</p><h2>Congratulations, ${esc(actor)}!</h2>
-    <p class="q">${S.ultimatePrompt ? esc(S.ultimatePrompt) : "You have won the game!"}</p>
-    ${S.ultimatePrompt?'<small style="color:var(--muted)">The ultimate prompt — winner\'s privilege 💞</small>':""}`;
-  const again=el("button","primary-btn","Play again"); again.onclick=()=>{ back.remove(); resetGame(); };
-  box.appendChild(again); back.appendChild(box); document.getElementById("overlay").appendChild(back);
-}
-function showWin(actor){
-  S.winner=S.current; Music.sfxWin(); confetti();
-  logEvent("win", `${actor} reached 100`, "Game won 🎉");
-  renderPills(); paintStatus();
-  rbroadcast();
-  winModal(actor);
+function showWin(mover){
+  S.winner=mover; S.animating=false; S.activeQuest=null; hideQuestPopup();
+  Music.sfxWin(); buzz([40,60,40,60,120]); confetti();
+  logEvent("win", `${name(mover)} reached 100`, "game won 🎉");
+  renderAll(); saveGame(); rbroadcast();
+  setTimeout(winSheet, reducedMotion()?0:650);
 }
 
-async function spin(){
-  if (S.winner||S.spinning||S.animating||S.setupOpen) return;
+async function roll(){
+  if (S.winner||S.spinning||S.animating||modalOpen()||questShown()) return;
   if (!canActNow()) return;
-  if (S.activeQuest){ S.activeQuest=null; hideQuestPopup(); } // previous dare is over once you roll on
-  Music.unlock(); if (S.musicEnabled) Music.start();
-  const actor=name(S.current), mover=S.current;
-  const curPos=(mover===1?S.p1:S.p2).position;
-  setHint("Spinning…"); S.spinning=true;
-  dieEl.classList.add("spin");
-  let tmp=1; const iv=setInterval(()=>{ showDie(tmp); tmp=tmp%6+1; },70);
-  await delay(900+Math.floor(Math.random()*400));
-  clearInterval(iv); dieEl.classList.remove("spin");
-  const roll=Math.floor(Math.random()*6)+1;
-  showDie(roll); S.spinning=false;
+  if (S.activeQuest){ S.activeQuest=null; hideQuestPopup(); } // a partner's unfinished quest ends once you roll on
+  Music.unlock(); if (S.musicEnabled) Music.start(); keepAwake();
+  const mover=S.current, actor=name(mover), from=P(mover).position;
+  S.spinning=true; renderStatus(); paintDie();
+  dieEl.classList.remove("landed"); dieEl.classList.add("rolling");
+  let face=1; const iv=setInterval(()=>{ face = 1 + ((face + 1 + Math.floor(Math.random()*4)) % 6); showDie(face); Music.sfxTick(); }, 75);
+  await delay(reducedMotion() ? 120 : 620 + Math.floor(Math.random()*260));
+  clearInterval(iv); dieEl.classList.remove("rolling");
+  const r=Math.floor(Math.random()*6)+1;
+  showDie(r); void dieEl.offsetWidth; dieEl.classList.add("landed"); Music.sfxLand(); buzz(12);
+  S.spinning=false; S.animating=true; paintDie(); renderStatus();
 
-  if (curPos===0){
-    if (S.difficulty==="Hard" && roll!==6){
-      logEvent("dice", `${actor} rolled a ${roll}`, "needs a 6 to start");
-      finishTurn(false,actor); return;
-    }
-    logEvent("dice", `${actor} rolled a ${roll}`, "off the start line");
-    await hopTo(mover,0,1,120);
-    const {finalPos,jumped,dir}=await resolveTransition(mover,1);
-    if (jumped) logEvent(dir, `${actor} ${dir==="ladder"?"climbed a ladder":"slid down a snake"}`, `From 1 to ${finalPos}`);
-    if (finalPos>=100){ showWin(actor); return; }
-    if (jumped) showQuest(drawQuest(S.loveMode), dir, actor, mover);
-    finishTurn(roll===6 && !jumped, actor); return;
+  const plan = planMove(from, r, S.difficulty);
+  if (plan.kind==="locked"){
+    logEvent("dice", `${actor} rolled a ${r}`, "needs a 6 to start");
+    await delay(450); finishTurn(false); return;
   }
-  if (curPos+roll>100){
-    logEvent("dice", `${actor} rolled a ${roll}`, "too high — stays put");
-    finishTurn(false,actor); return;
+  if (plan.kind==="overshoot"){
+    logEvent("dice", `${actor} rolled a ${r}`, `needs exactly ${plan.need} to finish`);
+    await delay(450); finishTurn(false); return;
   }
-  const target=curPos+roll;
-  logEvent("dice", `${actor} rolled a ${roll}`, `moved to ${target}`);
-  await hopTo(mover,curPos,target,100);
-  const {finalPos,jumped,dir}=await resolveTransition(mover,target);
-  if (jumped) logEvent(dir, `${actor} ${dir==="ladder"?"climbed a ladder":"slid down a snake"}`, `From ${target} to ${finalPos}`);
-  if (finalPos>=100){ showWin(actor); return; }
-  if (jumped){
-    showQuest(drawQuest(S.loveMode), dir, actor, mover);
-  } else if (QUEST_TILES.includes(finalPos)){
-    logEvent("heart", `${actor} landed on ${finalPos}`, "Heart challenge");
+  logEvent("dice", `${actor} rolled a ${r}`, plan.kind==="enter" ? `onto square ${plan.target}` : `moves to ${plan.target}`);
+  await delay(140);
+  await hopTo(mover, from, plan.target, 115);
+  const land = landOn(plan.target);
+  if (land.dir){
+    await delay(120);
+    await ride(mover, plan.target, land.final, land.dir);
+    S.stats[mover][land.dir==="ladder"?"ladders":"snakes"]++;
+    logEvent(land.dir, `${actor} ${land.dir==="ladder"?"climbed a ladder":"slid down a snake"}`, `${plan.target} → ${land.final}`);
+  }
+  if (land.final>=100){ showWin(mover); return; }
+  if (land.dir){
+    showQuest(drawQuest(S.loveMode), land.dir, actor, mover);
+  } else if (QUEST_TILES.includes(land.final)){
+    logEvent("heart", `${actor} landed on a heart`, `square ${land.final}`);
     showQuest(drawQuest(S.loveMode), "tile", actor, mover);
   }
-  finishTurn(roll===6 && !jumped, actor);
+  finishTurn(earnsExtraTurn(r, !!land.dir));
 }
 function resetGame(){
-  S.p1.position=0; S.p2.position=0; S.current=1; S.winner=null; S.spinning=false; S.animating=false;
-  S.round=1; S.log=[]; S.activeQuest=null;
-  showDie(1); questIntro(); renderAll();
+  resetState(); clearQuest();
+  showDie(1); renderAll(); pulseActive(); saveGame();
   rbroadcast();
 }
 
 function confetti(){
-  try { if (matchMedia("(prefers-reduced-motion: reduce)").matches) return; } catch {}
+  if (reducedMotion()) return;
   const wrap = el("div","confetti");
   const COLORS = ["#ff8fb1","#b07ddb","#ffd27d","#8de0b9","#ffffff"];
-  for (let k=0;k<70;k++){
-    const p = el("span");
+  for (let k=0;k<80;k++){
+    const p = el("span", k%9===0 ? "h" : "");
+    if (k%9===0) p.textContent = k%2 ? "💗" : "💕";
     p.style.left = (Math.random()*100)+"%";
     p.style.background = COLORS[k%COLORS.length];
     p.style.animationDelay = (Math.random()*0.7)+"s";
-    p.style.animationDuration = (2.2+Math.random()*1.5)+"s";
+    p.style.animationDuration = (2.2+Math.random()*1.6)+"s";
     wrap.appendChild(p);
   }
   document.getElementById("overlay").appendChild(wrap);
-  setTimeout(()=>wrap.remove(), 4600);
+  setTimeout(()=>wrap.remove(), 4800);
 }
-/* ---------- Setup / Settings modal ---------- */
-function openSetup(firstRun=false){
-  S.setupOpen=true;
-  const back=el("div","modal-back"), box=el("div","modal");
-  box.innerHTML=`<h2>${firstRun?"Welcome, lovebirds":"Settings"} 💞</h2>
-    <p class="hint">${firstRun?"Set your names to start playing.":"Names, quests and game rules."}</p>`;
-  const fields=el("div");
-  const mkName=(i)=>{ const pl=i===1?S.p1:S.p2;
-    fields.append(el("label",null,`Player ${i} name`));
-    const inp=el("input"); inp.type="text"; inp.value=pl.name; inp.placeholder=i===1?"e.g. Amara":"e.g. Dayo";
-    inp.oninput=()=>pl.name=inp.value; fields.append(inp);
-    const row=el("div","avatar-row"); row.style.marginTop="8px";
-    const prev=el("span","avatar-prev",pawnFace(i));
-    const seg=el("div","seg"); seg.style.flex="1";
-    [["female","👩 Female"],["male","👨 Male"]].forEach(([g,label])=>{ const b=el("button",pl.gender===g?"sel":"", label);
-      b.onclick=()=>{ pl.gender=g; [...seg.children].forEach(x=>x.classList.remove("sel")); b.classList.add("sel"); if(!avatarURL[i]) prev.innerHTML=pawnFace(i); }; seg.append(b); });
-    const up=el("button","mini-btn","📷"); up.title="Set photo";
+
+/* ---------- Toast ---------- */
+let toastT=null;
+function toast(msg, opts={}){
+  const t=document.getElementById("toast"); t.innerHTML="";
+  t.append(el("span",null)); t.firstChild.textContent=msg;
+  if (opts.action){ const b=el("button",null); b.textContent=opts.action; b.onclick=()=>{ t.classList.remove("show"); opts.onAction&&opts.onAction(); }; t.append(b); }
+  t.classList.add("show"); clearTimeout(toastT);
+  toastT=setTimeout(()=>t.classList.remove("show"), opts.ms||3400);
+}
+
+/* ---------- Sheets (accessible dialogs: Esc, backdrop, focus return) ---------- */
+const modalOpen = ()=> !!document.querySelector("#overlay .modal-back:not(.out)");
+let sheetSeq=0;
+function sheet({ title, hint, cls="", closable=true, onClose }={}){
+  const back=el("div","modal-back"), box=el("div","modal "+cls);
+  box.setAttribute("role","dialog"); box.setAttribute("aria-modal","true");
+  if (title){ const h=el("h2"); h.id="sh"+(++sheetSeq); h.textContent=title; box.append(h); box.setAttribute("aria-labelledby",h.id); }
+  if (hint){ const p=el("p","hint"); p.textContent=hint; box.append(p); }
+  const prev=document.activeElement;
+  let closed=false;
+  const close=(silent)=>{ if(closed) return; closed=true; back.classList.add("out"); setTimeout(()=>back.remove(),170);
+    document.removeEventListener("keydown",onKey); if(!silent && onClose) onClose(); try{ prev && prev.focus && prev.focus({preventScroll:true}); }catch{} };
+  const onKey=(e)=>{ if (e.key!=="Escape" || !closable) return; const all=document.querySelectorAll("#overlay .modal-back:not(.out)"); if (all[all.length-1]===back) close(); };
+  if (closable){
+    const x=el("button","x-btn",ICON.x); x.setAttribute("aria-label","Close"); x.onclick=()=>close(); box.append(x);
+    back.addEventListener("click",(e)=>{ if(e.target===back) close(); });
+  }
+  document.addEventListener("keydown",onKey);
+  back.append(box); document.getElementById("overlay").append(back);
+  box.tabIndex=-1;
+  setTimeout(()=>{ // keyboards/mice get the first field; touch screens just get the dialog (no surprise keyboard)
+    let f=box; try { if (matchMedia("(pointer:fine)").matches) f=box.querySelector("input[type=text]:not([data-nofocus])")||box; } catch {}
+    try{ f.focus({preventScroll:true}); }catch{} }, 80);
+  return { back, box, close };
+}
+function segmented(options, value, onPick){
+  const seg=el("div","seg"); seg.setAttribute("role","radiogroup");
+  options.forEach(([v,label,small])=>{
+    const b=el("button",v===value?"sel":"", esc(label)+(small?`<small>${esc(small)}</small>`:""));
+    b.setAttribute("role","radio"); b.setAttribute("aria-checked", v===value);
+    b.onclick=()=>{ [...seg.children].forEach(x=>{ x.classList.remove("sel"); x.setAttribute("aria-checked","false"); }); b.classList.add("sel"); b.setAttribute("aria-checked","true"); onPick(v); };
+    seg.append(b);
+  });
+  return seg;
+}
+function toggleRow(label, sub, on, onChange){
+  const row=el("div","switch-row");
+  const txt=el("span"); txt.innerHTML=esc(label)+(sub?`<small>${esc(sub)}</small>`:""); row.append(txt);
+  const t=el("button","toggle"); t.setAttribute("role","switch"); t.setAttribute("aria-checked", !!on); t.setAttribute("aria-label",label);
+  t.onclick=()=>{ const v=t.getAttribute("aria-checked")!=="true"; t.setAttribute("aria-checked",v); onChange(v); };
+  row.append(t); return row;
+}
+function secTitle(t){ const h=el("p","sec-title"); h.textContent=t; return h; }
+
+/* Face picker + optional photo, editing a draft {name, gender} for player i */
+function playerEditor(i, draft, { withPhoto=true, label }={}){
+  const box=el("div","player-ed");
+  const row=el("div","pe-row");
+  const prev=el("span",`avatar-prev p${i}`);
+  const paint=()=>{ prev.innerHTML = (withPhoto && avatarURL[i]) ? `<img src="${avatarURL[i]}" alt="">` : faceEmoji(draft.gender);
+    [...faces.querySelectorAll("button[data-k]")].forEach(b=>{ const on=b.dataset.k===draft.gender; b.classList.toggle("sel",on); b.setAttribute("aria-checked",on); });
+    if (note) note.style.display = (withPhoto && avatarURL[i]) ? "" : "none"; };
+  const inp=el("input"); inp.type="text"; inp.value=draft.name; inp.maxLength=24; inp.autocomplete="off"; inp.enterKeyHint="next";
+  inp.placeholder = label || (i===1 ? "Player 1 name" : "Player 2 name"); inp.setAttribute("aria-label", label || `Player ${i} name`);
+  inp.oninput=()=>{ draft.name=inp.value; inp.classList.remove("bad"); };
+  row.append(prev, inp); box.append(row);
+  const faces=el("div","faces"); faces.setAttribute("role","radiogroup"); faces.setAttribute("aria-label","Choose a face");
+  FACES.forEach(([k,e])=>{ const b=el("button",null,e); b.dataset.k=k; b.setAttribute("role","radio"); b.setAttribute("aria-label","Face "+e);
+    b.onclick=()=>{ draft.gender=k; paint(); }; faces.append(b); });
+  let note=null;
+  if (withPhoto){
+    const up=el("button","photo",ICON.cam); up.setAttribute("aria-label","Use a photo");
     const file=el("input"); file.type="file"; file.accept="image/*"; file.hidden=true;
     up.onclick=()=>file.click();
-    file.onchange=async()=>{ const f=file.files[0]; if(!f)return;
-      const blob=await downscale(f,300,0.82); await AvatarDB.put("p"+i,blob);
+    file.onchange=async()=>{ const f=file.files[0]; if(!f) return;
+      const blob=await downscale(f,320,0.84); await AvatarDB.put("p"+i,blob);
       avMark("p"+i,false);
       if (window.Cloud) Cloud.uploadPhoto("avatar-p"+i, blob).then(ok=>{ if(ok) avMark("p"+i); });
       if (avatarURL[i]) URL.revokeObjectURL(avatarURL[i]);
-      avatarURL[i]=URL.createObjectURL(blob); prev.innerHTML=pawnFace(i); };
-    const clr=el("button","mini-btn","✕"); clr.title="Remove photo";
-    clr.onclick=async()=>{ await AvatarDB.del("p"+i); avMark("p"+i,false); if (window.Cloud) Cloud.deletePhoto("avatar-p"+i); if(avatarURL[i])URL.revokeObjectURL(avatarURL[i]); avatarURL[i]=null; prev.innerHTML=pawnFace(i); };
-    row.append(prev,seg,up,clr,file); fields.append(row);
-  };
-  mkName(1); mkName(2);
-
-  fields.append(el("label",null,"Love quest mode"));
-  const modeSeg=el("div","seg");
-  Object.keys(LOVE_QUESTS).forEach(m=>{ const b=el("button",S.loveMode===m?"sel":"", m==="Romantic"?"💗 Romantic":m==="Fun"?"😜 Fun":"🔥 Spicy");
-    b.onclick=()=>{ S.loveMode=m; [...modeSeg.children].forEach(x=>x.classList.remove("sel")); b.classList.add("sel"); }; modeSeg.append(b); });
-  fields.append(modeSeg);
-
-  fields.append(el("label",null,"Difficulty"));
-  const diffSeg=el("div","seg");
-  ["Easy","Hard"].forEach(d=>{ const b=el("button",S.difficulty===d?"sel":"", d==="Easy"?"Easy · start on any spin":"Hard · need a 6 to start");
-    b.onclick=()=>{ S.difficulty=d; [...diffSeg.children].forEach(x=>x.classList.remove("sel")); b.classList.add("sel"); }; diffSeg.append(b); });
-  fields.append(diffSeg);
-
-  fields.append(el("label",null,"Ultimate prompt (revealed to the winner)"));
-  const fp=el("input"); fp.type="text"; fp.value=S.ultimatePrompt; fp.placeholder="Winner picks date night…";
-  fp.oninput=()=>S.ultimatePrompt=fp.value; fields.append(fp);
-
-  const musicRow=el("div","switch-row"); musicRow.append(el("span",null,"🎵 Background music"));
-  const tog=el("button","toggle"+(S.musicEnabled?" on":""), S.musicEnabled?"On":"Off");
-  tog.onclick=()=>{ S.musicEnabled=!S.musicEnabled; tog.classList.toggle("on",S.musicEnabled); tog.textContent=S.musicEnabled?"On":"Off"; Music.setOn(S.musicEnabled); };
-  musicRow.append(tog); fields.append(musicRow);
-
-  // Cloud account & sync — opens the shared account panel (only when sync is available)
-  const chip = document.getElementById("cloudChip");
-  if (!firstRun && chip){
-    fields.append(el("label",null,"Account"));
-    const acct=el("button","reset-row", (window.Cloud && Cloud.isSignedIn && Cloud.isSignedIn())
-      ? "☁️ Account & sync now" : "☁️ Sign in to sync");
-    acct.style.marginTop="6px";
-    acct.onclick=()=>{ back.remove(); S.setupOpen=false; chip.click(); };
-    fields.append(acct);
+      avatarURL[i]=URL.createObjectURL(blob); paint(); renderAll(); };
+    faces.append(up, file);
+    note=el("div","photo-note"); note.append(el("span",null,"Using your photo on the board."));
+    const rm=el("button","link-btn","Remove photo");
+    rm.onclick=async()=>{ await AvatarDB.del("p"+i); avMark("p"+i,false); if (window.Cloud) Cloud.deletePhoto("avatar-p"+i);
+      if(avatarURL[i]) URL.revokeObjectURL(avatarURL[i]); avatarURL[i]=null; paint(); renderAll(); };
+    note.append(rm);
   }
-
-  if (!firstRun){
-    if (S.mode==="remote"){
-      fields.append(el("label",null,"Quest style"));
-      const pk=el("div","seg");
-      [["together","🛋️ Same room"],["apart","🌍 Long distance"]].forEach(([p,lbl])=>{ const b=el("button",S.questPack===p?"sel":"",lbl);
-        b.onclick=()=>{ S.questPack=p; [...pk.children].forEach(x=>x.classList.remove("sel")); b.classList.add("sel"); rbroadcast(); }; pk.append(b); });
-      fields.append(pk);
-    }
-    const goRemote = el("button","reset-row", S.mode==="remote" ? "🚪 Leave remote game" : "🌍 Play remotely — two devices");
-    goRemote.onclick = () => {
-      back.remove(); S.setupOpen=false;
-      if (S.mode==="remote") exitRemote(); else openRemoteLobby();
-    };
-    fields.append(goRemote);
-    const rr = el("button","reset-row","↺ Reset game — positions start over");
-    rr.onclick = () => { if (confirm("Reset positions and start over?")){ resetGame(); S.setupOpen=false; back.remove(); } };
-    fields.append(rr);
-  }
-  box.appendChild(fields);
-  const start=el("button","primary-btn", firstRun?"Start the game 💘":"Save");
-  start.onclick=()=>{
-    if (!S.p1.name.trim()||!S.p2.name.trim()){ alert("Please enter both players' names."); return; }
-    S.p1.name=S.p1.name.trim(); S.p2.name=S.p2.name.trim();
-    savePrefs(); S.setupOpen=false; back.remove();
-    buildBoard(); setHint(`${name(S.current)}, ${startRule()}`); paintStatus(); paintPawns(); paintTurnLock();
-    rbroadcast();
-  };
-  box.appendChild(start);
-  back.appendChild(box); document.getElementById("overlay").appendChild(back);
+  box.append(faces); if (note) box.append(note);
+  paint();
+  return { box, input:inp };
 }
 function downscale(fileBlob,maxSide,q){ return new Promise((res)=>{ const img=new Image();
   img.onload=()=>{ const r=Math.min(1,maxSide/Math.max(img.width,img.height));
@@ -1162,178 +1391,330 @@ function downscale(fileBlob,maxSide,q){ return new Promise((res)=>{ const img=ne
     cv.toBlob(b=>res(b||fileBlob),"image/jpeg",q); URL.revokeObjectURL(img.src); };
   img.onerror=()=>res(fileBlob); img.src=URL.createObjectURL(fileBlob); }); }
 
-/* ===================== Mode lobby + remote play ==================== */
-function lobbyModal(){
-  const back=el("div","modal-back"), box=el("div","modal");
-  back.appendChild(box); document.getElementById("overlay").appendChild(back);
-  return { back, box };
+/* ---------- Welcome (first screen) ---------- */
+function openWelcome(){
+  const { box, close } = sheet({ cls:"center", closable:false });
+  box.insertAdjacentHTML("afterbegin", `${HEART_SVG("welcome-heart")}<h2>Couples Snakes &amp; Ladders</h2>
+    <p class="hint">The classic board, redesigned for two — with a love quest waiting on every ladder, snake and heart.</p>`);
+  const local=el("button","mode-card main",`<span class="mc-ic">🛋️</span><span><b>One phone, together</b><span class="d">Sit side by side and take turns.</span></span>${ICON.chev}`);
+  local.onclick=()=>{ close(true); openSetup(true); };
+  const remote=el("button","mode-card",`<span class="mc-ic">📱</span><span><b>Two phones</b><span class="d">Each play on your own device — across the room or across the world.</span></span>${ICON.chev}`);
+  remote.onclick=()=>{ close(true); openRemoteLobby(); };
+  box.append(local, remote);
 }
-/* First screen: Pass & Play beside Play Remotely. */
-function openLobby(){
-  S.setupOpen=true;
-  const { back, box } = lobbyModal();
-  box.innerHTML = `<h2>How will you play? 💞</h2>
-    <p class="hint">Same room, or two phones across the world — your call.</p>`;
-  const local=el("button","primary-btn","👫 Pass & Play");
-  local.style.marginTop="4px";
-  local.onclick=()=>{ back.remove(); S.mode="local"; S.myPlayer=null; openSetup(true); };
-  box.appendChild(local);
-  const localNote=el("p","hint","Share one device and take turns.");
-  localNote.style.margin="6px 2px 14px"; box.appendChild(localNote);
 
-  const remote=el("button","reset-row","🌍 Play Remotely");
-  remote.onclick=()=>{ back.remove(); openRemoteLobby(); };
-  box.appendChild(remote);
-  const remoteNote=el("p","hint","Two devices, one shared board.");
-  remoteNote.style.margin="6px 2px 0"; box.appendChild(remoteNote);
-}
-/* Remote: pick your name, then create or join a room by code. */
-function openRemoteLobby(){
-  S.setupOpen=true;
-  if (!(window.Remote && Remote.available && Remote.available())){
-    const { back, box } = lobbyModal();
-    box.innerHTML=`<h2>Remote play 🌍</h2><p class="hint">Remote play needs the cloud service, which isn't set up for this copy. You can still play pass-and-play on one device.</p>`;
-    const ok=el("button","primary-btn","Back"); ok.onclick=()=>{ back.remove(); openLobby(); };
-    box.appendChild(ok); return;
+/* ---------- Setup / Settings ---------- */
+function openSetup(firstRun=false){
+  const remote = S.mode==="remote";
+  const d = { p1:{ name:S.p1.name, gender:S.p1.gender }, p2:{ name:S.p2.name, gender:S.p2.gender },
+    loveMode:S.loveMode, difficulty:S.difficulty, ultimatePrompt:S.ultimatePrompt, questPack:S.questPack };
+  const { box, close } = sheet({ title: firstRun ? "Who's playing?" : "Settings",
+    hint: firstRun ? "Add your names and pick a face — or a photo." : null, closable: !firstRun });
+
+  const players=el("div","sec"); players.append(secTitle(remote ? "You" : "Players"));
+  const editors={};
+  for (const i of (remote ? [S.myPlayer] : [1,2])){ editors[i]=playerEditor(i, d["p"+i], { withPhoto: !remote }); players.append(editors[i].box); }
+  box.append(players);
+
+  const quests=el("div","sec"); quests.append(secTitle("Love quests"));
+  quests.append(segmented(Object.keys(MOODS).map(m=>[m, `${MOODS[m].e} ${m}`]), d.loveMode, (v)=>d.loveMode=v));
+  if (remote){
+    const l=el("label",null,"Where are you two?"); quests.append(l);
+    quests.append(segmented([["together","🛋️ Same room"],["apart","🌍 Long distance"]], d.questPack, (v)=>d.questPack=v));
   }
-  const { back, box } = lobbyModal();
-  let myName = "", myGender = "female", myPack = "together";
-  box.innerHTML=`<h2>Play remotely 🌍</h2>
-    <p class="hint">You'll each play on your own device. One of you creates a room and shares the code; the other joins it.</p>`;
-  box.appendChild(el("label",null,"Your name"));
-  const nameInp=el("input"); nameInp.type="text"; nameInp.placeholder="e.g. Amara";
-  nameInp.oninput=()=>myName=nameInp.value; box.appendChild(nameInp);
+  box.append(quests);
 
-  box.appendChild(el("label",null,"You appear as"));
-  const seg=el("div","seg");
-  [["female","👩 Her"],["male","👨 Him"]].forEach(([g,lbl])=>{ const b=el("button",g==="female"?"sel":"",lbl);
-    b.onclick=()=>{ myGender=g; [...seg.children].forEach(x=>x.classList.remove("sel")); b.classList.add("sel"); }; seg.append(b); });
-  box.appendChild(seg);
+  const rules=el("div","sec"); rules.append(secTitle("Starting rule"));
+  rules.append(segmented([["Easy","Quick start","any roll moves you"],["Hard","Classic","roll a 6 to start"]], d.difficulty, (v)=>d.difficulty=v));
+  const pl=el("label",null,"Winner's prize (optional)"); rules.append(pl);
+  const fp=el("input"); fp.type="text"; fp.value=d.ultimatePrompt; fp.maxLength=120; fp.placeholder="e.g. Winner picks Friday's date night"; fp.dataset.nofocus="1";
+  fp.oninput=()=>d.ultimatePrompt=fp.value; rules.append(fp);
+  box.append(rules);
 
-  box.appendChild(el("label",null,"Where are you two?"));
-  const proxSeg=el("div","seg");
-  [["together","🛋️ Same room"],["apart","🌍 Long distance"]].forEach(([p,lbl])=>{ const b=el("button",p==="together"?"sel":"",lbl);
-    b.onclick=()=>{ myPack=p; [...proxSeg.children].forEach(x=>x.classList.remove("sel")); b.classList.add("sel"); }; proxSeg.append(b); });
-  box.appendChild(proxSeg);
-  const proxNote=el("p","hint","Long distance swaps in quests you can do over a video call. The room's creator sets this; whoever joins inherits it.");
-  proxNote.style.margin="6px 2px 0"; box.appendChild(proxNote);
+  if (!firstRun){
+    const snd=el("div","sec"); snd.append(secTitle("Sound"));
+    snd.append(toggleRow("Background music", null, S.musicEnabled, (v)=>{ S.musicEnabled=v; set("snl_music_enabled",v); Music.unlock(); Music.setOn(v); if(v) Music.start(); paintMusicBtn(); }));
+    snd.append(toggleRow("Sound effects & vibration", null, S.sfxEnabled, (v)=>{ S.sfxEnabled=v; set("snl_sfx_enabled",v); }));
+    box.append(snd);
 
-  const msg=el("p","hint",""); msg.style.minHeight="16px"; msg.style.color="var(--p1)";
+    const game=el("div","sec"); game.append(secTitle("Game"));
+    const goRemote=el("button","soft-btn", remote ? "🚪 Leave the two-phone game" : "📱 Play on two phones");
+    goRemote.onclick=()=>{ close(true); if (remote) exitRemote(); else openRemoteLobby(); };
+    const rr=el("button","soft-btn danger","↺ Start a new game");
+    let armed=false;
+    rr.onclick=()=>{ if(!armed){ armed=true; rr.classList.add("confirm"); rr.textContent="Tap again to restart from square 1"; setTimeout(()=>{ armed=false; rr.classList.remove("confirm"); rr.textContent="↺ Start a new game"; },3500); return; }
+      close(true); resetGame(); toast("New game — good luck, you two 💞"); };
+    game.append(goRemote, rr);
+    const chip=document.getElementById("cloudChip");
+    if (chip){
+      const acct=el("button","soft-btn", (window.Cloud && Cloud.isSignedIn && Cloud.isSignedIn()) ? "☁️ Account & sync" : "☁️ Sign in to back up your settings");
+      acct.onclick=()=>{ close(true); chip.click(); };
+      game.append(acct);
+    }
+    box.append(game);
+  }
 
-  const createBtn=el("button","primary-btn","Create a room");
-  createBtn.style.marginTop="14px";
-  createBtn.onclick=()=>{ if(!myName.trim()){ msg.textContent="Please enter your name first."; return; }
-    back.remove(); startRemote("host", "", myName.trim(), myGender, myPack); };
-  box.appendChild(createBtn);
-
-  const joinBtn=el("button","reset-row","Join with a code");
-  joinBtn.onclick=()=>{
-    box.querySelectorAll(".join-step").forEach(x=>x.remove());
-    if(!myName.trim()){ msg.textContent="Please enter your name first."; return; }
-    const wrap=el("div","join-step"); wrap.append(el("label",null,"Room code"));
-    const codeInp=el("input"); codeInp.type="text"; codeInp.placeholder="4 letters/numbers";
-    codeInp.style.textTransform="uppercase"; codeInp.maxLength=4; wrap.append(codeInp);
-    const go=el("button","primary-btn","Join");
-    go.onclick=()=>{ const c=(codeInp.value||"").trim().toUpperCase();
-      if(!Remote.validCode(c)){ msg.textContent="That code doesn't look right."; return; }
-      back.remove(); startRemote("guest", c, myName.trim(), myGender, "together"); };
-    wrap.append(go); box.appendChild(wrap); codeInp.focus();
+  const msg=el("p","form-msg"); box.append(msg);
+  const save=el("button","primary-btn", firstRun ? "Start playing 💘" : "Save");
+  save.onclick=()=>{
+    for (const i of Object.keys(editors)){
+      const dn=d["p"+i]; dn.name=dn.name.trim();
+      if (!dn.name){ msg.textContent = remote ? "Please add your name." : "Please add both names."; editors[i].input.classList.add("bad"); editors[i].input.focus(); return; }
+    }
+    for (const i of Object.keys(editors)){ P(+i).name=d["p"+i].name; P(+i).gender=d["p"+i].gender; }
+    const moodChanged = S.loveMode!==d.loveMode;
+    Object.assign(S, { loveMode:d.loveMode, difficulty:d.difficulty, ultimatePrompt:d.ultimatePrompt.trim(), questPack:d.questPack });
+    if (remote){ set("snl_remote_name",P(S.myPlayer).name); set("snl_remote_face",P(S.myPlayer).gender); set("snl_love_mode",S.loveMode); set("snl_difficulty",S.difficulty); set("snl_music_enabled",S.musicEnabled); if (window.Cloud) Cloud.schedulePush(); }
+    else savePrefs();
+    close(true);
+    if (firstRun && !S.log.length) logEvent("start", `${name(1)} & ${name(2)} sat down to play`, "");
+    renderAll(); saveGame(); rbroadcast();
+    if (!firstRun) toast(moodChanged ? `Quests are now ${S.loveMode.toLowerCase()} ${MOODS[S.loveMode].e}` : "Saved");
   };
-  box.appendChild(joinBtn);
-  box.appendChild(msg);
-  const cancel=el("button","reset-row","Back");
-  cancel.onclick=()=>{ back.remove(); openLobby(); };
-  box.appendChild(cancel);
+  box.append(save);
+  if (firstRun){
+    const back=el("button","soft-btn","← Back"); back.onclick=()=>{ close(true); openWelcome(); }; box.append(back);
+  }
 }
-function beginRemoteGame(role){
-  S.setupOpen=false;
-  buildBoard(); renderAll();
-  const pk = S.questPack==="apart" ? " · 🌍 long distance" : "";
-  if (role==="host") Remote.setBanner("wait","Share this code — waiting for your partner"+pk,{code:Remote.getCode()});
-  else Remote.setBanner("wait","Connecting…");
+
+/* Quick mood switcher from the status bar */
+function openMood(){
+  const { box, close } = sheet({ title:"Quest mood", hint:"Change the vibe any time — it applies to the next quest." });
+  for (const m of Object.keys(MOODS)){
+    const b=el("button","mood-opt"+(S.loveMode===m?" sel":""), `<span class="e">${MOODS[m].e}</span><span><b>${m}</b><span class="d">${MOODS[m].d}</span></span>`);
+    b.onclick=()=>{ S.loveMode=m; set("snl_love_mode",m); if (window.Cloud) Cloud.schedulePush(); close(true); renderStatus(); saveGame(); rbroadcast(); toast(`Quests are now ${m.toLowerCase()} ${MOODS[m].e}`); };
+    box.append(b);
+  }
 }
+
+/* Full game story (tap the last-move line) */
+function openStory(){
+  const { box } = sheet({ title:"Game story", hint: S.log.length ? `Round ${S.round} · newest first` : null });
+  const ul=el("ul","story");
+  if (!S.log.length) ul.append(el("li","story-empty","Nothing yet — roll the die to begin."));
+  for (const e of S.log){
+    const li=el("li"); li.innerHTML=`<span class="s-ic" aria-hidden="true">${LOG_ICON[e.kind]||"•"}</span><span class="s-tx">${esc(e.title)}${e.sub?`<i>${esc(e.sub)}</i>`:""}</span><span class="s-ago">${relTime(e.ts)}</span>`;
+    ul.append(li);
+  }
+  box.append(ul);
+}
+
+function openHelp(){
+  const { box, close } = sheet({ title:"How to play" });
+  box.insertAdjacentHTML("beforeend", `<ul class="help-list">
+    <li><span class="e">🎲</span><span><b>Take turns rolling.</b> Tap the die and your pin hops forward. Roll a 6 and you go again.</span></li>
+    <li><span class="e">🪜</span><span><b>Ladders lift you up</b> — and earn a Ladder of Love quest.</span></li>
+    <li><span class="e">🐍</span><span><b>Snakes slide you down</b> — make it up to your partner with a Snake's Forfeit.</span></li>
+    <li><span class="e">💗</span><span><b>Heart squares</b> draw a love quest. Tap the mood chip to switch between Romantic, Fun and Spicy.</span></li>
+    <li><span class="e">💛</span><span><b>Passing is always okay.</b> No quest is ever compulsory.</span></li>
+    <li><span class="e">🏆</span><span><b>Land exactly on 100 to win</b> — and claim the winner's prize you set in Settings.</span></li>
+    <li><span class="e">📱</span><span><b>Two phones?</b> Settings → Play on two phones. One of you creates a room, the other joins with the code.</span></li>
+  </ul>
+  <p class="fine">Your game is saved on this device, so you can pick up where you left off.<br>
+  Made by <a href="https://ogbara.com.au" target="_blank" rel="noopener">Ogbara Labs</a> · <a href="https://ogbara.com.au/privacy" target="_blank" rel="noopener">Privacy</a> · <a href="https://ogbara.com.au/terms" target="_blank" rel="noopener">Terms</a></p>`);
+  const ok=el("button","primary-btn","Got it 💖"); ok.onclick=()=>close(); box.append(ok);
+}
+
+function winSheet(){
+  if (!S.winner) return;
+  document.querySelectorAll("#overlay .win-sheet").forEach(n=>n.closest(".modal-back")?.remove());
+  const w=S.winner, lose=other(w);
+  const { box, close } = sheet({ cls:"center win-sheet" });
+  const st=S.stats||freshStats();
+  const row=(k,key)=>`<span class="k">${k}</span><span class="v">${st[1][key]||0}</span><span class="v">${st[2][key]||0}</span>`;
+  const face = (avatarURL[w] && S.mode!=="remote") ? `<img src="${avatarURL[w]}" alt="">` : faceEmoji(P(w).gender);
+  box.innerHTML = `<div class="win-av">${face}</div>
+    <h2>${S.mode==="remote" && w===S.myPlayer ? "You win" : esc(name(w))+" wins"}! 🎉</h2>
+    <p class="hint">First to 100 after ${S.round} round${S.round===1?"":"s"}. ${esc(name(lose))}, there's always a rematch.</p>
+    ${S.ultimatePrompt ? `<div class="prize"><small>Winner's prize</small><p>${esc(S.ultimatePrompt)}</p></div>` : ""}
+    <div class="stats">
+      <span></span><span class="h who"><i style="background:var(--p1)"></i>${esc(name(1).split(" ")[0])}</span><span class="h who"><i style="background:var(--p2)"></i>${esc(name(2).split(" ")[0])}</span>
+      ${row("🪜 Ladders","ladders")}${row("🐍 Snakes","snakes")}${row("💖 Quests done","quests")}
+    </div>`;
+  const again=el("button","primary-btn","Play again 💘"); again.onclick=()=>{ close(true); resetGame(); };
+  const look=el("button","soft-btn","Look at the board"); look.onclick=()=>close(true);
+  box.append(again, look);
+}
+
+/* ===================== Two phones (remote play) ==================== */
+function inviteLink(code){ return location.origin + location.pathname + "?join=" + encodeURIComponent(code); }
+async function shareInvite(code){
+  const url=inviteLink(code), text=`Play Couples Snakes & Ladders with me 💞 Room code ${code}`;
+  try { if (navigator.share){ await navigator.share({ title:"Couples Snakes & Ladders", text, url }); return; } } catch(e){ if (e && e.name==="AbortError") return; }
+  try { await navigator.clipboard.writeText(`${text} — ${url}`); toast("Invite link copied"); } catch { toast(`Room code: ${code}`); }
+}
+function openRemoteLobby(opts={}){
+  if (!(window.Remote && Remote.available && Remote.available())){
+    const { box, close } = sheet({ title:"Two-phone play", hint:"Two-phone play needs an internet connection to reach the game service, and it isn't available right now. You can still play together on one phone.", closable:false });
+    const ok=el("button","primary-btn","Play on one phone"); ok.onclick=()=>{ close(true); if (!(S.p1.name&&S.p2.name)) openSetup(true); }; box.append(ok);
+    return;
+  }
+  const joining = !!opts.code;
+  const me = { name: get("snl_remote_name",""), gender: get("snl_remote_face","female") }; // this phone's own two-phone identity
+  let pack = "together";
+  const { box, close } = sheet({ title: joining ? "Join your partner" : "Play on two phones",
+    hint: joining ? `You've been invited to room ${opts.code}. Add your name and you're in.` : "Each of you plays on your own phone. One creates a room and shares the code; the other joins it.",
+    closable:true, onClose: ()=>{ if (!(S.p1.name&&S.p2.name) && S.mode!=="remote") openWelcome(); } });
+  const you=el("div","sec"); you.append(secTitle("You"));
+  const ed=playerEditor(1, me, { withPhoto:false, label:"Your name" }); you.append(ed.box); box.append(you);
+  const msg=el("p","form-msg");
+  const needName=()=>{ me.name=me.name.trim(); if (!me.name){ msg.textContent="Please add your name first."; ed.input.classList.add("bad"); ed.input.focus(); return true; } return false; };
+  const remember=()=>{ set("snl_remote_name",me.name); set("snl_remote_face",me.gender); };
+
+  const codeInp=el("input"); codeInp.type="text"; codeInp.className="code-input"; codeInp.maxLength=4; codeInp.placeholder="CODE";
+  codeInp.autocomplete="off"; codeInp.autocapitalize="characters"; codeInp.spellcheck=false; codeInp.setAttribute("aria-label","Room code");
+  codeInp.value = opts.code || ""; codeInp.dataset.nofocus="1";
+  codeInp.oninput=()=>{ codeInp.value=codeInp.value.toUpperCase().replace(/[^A-Z0-9]/g,""); codeInp.classList.remove("bad"); msg.textContent=""; };
+  const join=el("button", joining ? "primary-btn" : "soft-btn", "Join room");
+  join.onclick=()=>{ if (needName()) return; const c=Remote.normCode(codeInp.value);
+    if (!Remote.validCode(c)){ msg.textContent="That code doesn't look right — it's 4 letters or numbers."; codeInp.classList.add("bad"); codeInp.focus(); return; }
+    remember(); close(true); startRemote("guest", c, me.name, me.gender, "together"); };
+
+  if (!joining){
+    const where=el("div","sec"); where.append(secTitle("Where are you two?"));
+    where.append(segmented([["together","🛋️ Same room"],["apart","🌍 Long distance"]], pack, (v)=>pack=v));
+    const n=el("p","hint","Long distance swaps in quests you can do over a video call."); n.style.margin="8px 2px 0"; where.append(n);
+    box.append(where);
+    const create=el("button","primary-btn","Create a room");
+    create.onclick=()=>{ if (needName()) return; remember(); close(true); startRemote("host","",me.name,me.gender,pack); };
+    box.append(create);
+    box.append(el("div","or","or join one"));
+    const jr=el("div","row-btns"); jr.style.alignItems="end"; jr.append(codeInp, join); join.style.marginTop="0"; codeInp.style.marginTop="0";
+    box.append(jr);
+  } else {
+    const l=el("label",null,"Room code"); box.append(l, codeInp, join);
+  }
+  box.append(msg);
+}
+
+let waitingSheet=null, remoteRole=null, remoteSynced=false;
+function openWaitingRoom(code){
+  const s = sheet({ cls:"center", title:"Your room is ready", hint:"Send your partner the invite, or have them tap “Two phones” and enter this code.", onClose:()=>{ waitingSheet=null; } });
+  waitingSheet=s;
+  s.box.insertAdjacentHTML("beforeend", `<div class="code-big" aria-label="Room code ${code.split("").join(" ")}">${code.split("").map(c=>`<span>${c}</span>`).join("")}</div>
+    <div class="waiting-dots" aria-hidden="true"><i></i><i></i><i></i></div><p class="hint" style="margin:6px 0 0">Waiting for your partner to join…</p>`);
+  const share=el("button","primary-btn",`${ICON.share}&nbsp; Send invite`); share.style.display="flex"; share.style.alignItems="center"; share.style.justifyContent="center";
+  share.onclick=()=>shareInvite(code);
+  const copy=el("button","soft-btn",`${ICON.copy} Copy code`);
+  copy.onclick=async()=>{ try{ await navigator.clipboard.writeText(code); toast("Code copied"); }catch{ toast(`Room code: ${code}`); } };
+  const cancel=el("button","soft-btn danger","Cancel room"); cancel.onclick=()=>{ s.close(true); waitingSheet=null; exitRemote(); };
+  s.box.append(share, copy, cancel);
+}
+function closeWaitingRoom(){ if (waitingSheet){ waitingSheet.close(true); waitingSheet=null; } }
+
 function exitRemote(){
   if (window.Remote){ Remote.leave(); Remote.clearBanner && Remote.clearBanner(); }
-  S.mode="local"; S.myPlayer=null;
-  setHint(`${name(S.current)}, ${startRule()}`);
-  renderAll();
+  closeWaitingRoom();
+  document.body.classList.remove("is-remote");
+  S.mode="local"; S.myPlayer=null; remoteRole=null;
+  // Back to this device's own pass-and-play game, exactly as it was left
+  S.p1.name=get("snl_p1_name",""); S.p1.gender=get("snl_p1_gender","female");
+  S.p2.name=get("snl_p2_name",""); S.p2.gender=get("snl_p2_gender","male");
+  S.ultimatePrompt=get("snl_final_prompt",""); S.questPack="together";
+  S.loveMode = LOVE_QUESTS[get("snl_love_mode","Romantic")] ? get("snl_love_mode","Romantic") : "Romantic";
+  S.difficulty = get("snl_difficulty","Easy")==="Hard" ? "Hard" : "Easy";
+  resetState(); loadGame(); hideQuestPopup();
+  buildBoard(); renderAll(); renderQuestFromState();
+  if (!(S.p1.name && S.p2.name)) openWelcome();
 }
 async function startRemote(role, code, myName, myGender, pack){
-  S.mode="remote"; S.myPlayer = role==="host" ? 1 : 2;
+  saveGame(); // park the local game first; it comes back when you leave
+  S.mode="remote"; S.myPlayer = role==="host" ? 1 : 2; remoteRole=role; remoteSynced=false;
+  resetState(); hideQuestPopup();
   S.questPack = (pack==="apart") ? "apart" : "together"; // guest's value is replaced by the host's first sync
-  if (role==="host"){ S.p1.name=myName; S.p1.gender=myGender; }
-  else { S.p2.name=myName; S.p2.gender=myGender; }
-  const tag = ()=> S.questPack==="apart" ? " · 🌍 long distance" : "";
+  S.p1.name=""; S.p2.name="";
+  if (role==="host"){ S.p1.name=myName; S.p1.gender=myGender; S.p2.gender="male"; }
+  else { S.p2.name=myName; S.p2.gender=myGender; S.p1.gender="female"; }
+  document.body.classList.add("is-remote");
+  const tag = ()=> S.questPack==="apart" ? " · long distance" : "";
+  const partner = ()=> name(other(S.myPlayer));
+  let announced=false;
+  const joined = ()=>{ Remote.setBanner("ok",`Playing with ${partner()}${tag()}`); closeWaitingRoom(); renderAll();
+    if (!announced){ announced=true; toast(`${partner()} is here — let's play 💞`); buzz([20,60,20]); } };
   const hooks = {
     getState: snapshot,
-    applyState: (g)=>{ applySnapshot(g); },
+    applyState: (g)=>{ remoteSynced=true; applySnapshot(g); },
     onHello: (h)=>{ if (h && h.player===2){ S.p2.name=h.name||S.p2.name; S.p2.gender=h.gender||S.p2.gender; renderAll(); } },
-    onStart: ()=>{ Remote.setBanner("ok","Connected"+tag()); renderAll(); },
+    onStart: ()=>{ joined(); },
     onPeer: (evt)=>{
-      if (evt==="join") Remote.setBanner("ok","Connected"+tag());
-      else Remote.setBanner("wait", role==="host"?"Partner left — waiting…":"Waiting for partner…",
-        role==="host"?{code:Remote.getCode()}:undefined);
+      if (evt==="join") joined();
+      else {
+        // Presence also reports "nobody here" right after subscribing, before anyone has joined
+        if (announced) toast(`${partner()} dropped out — they can rejoin with the same code.`);
+        if (role==="host") Remote.setBanner("wait", announced ? "Partner left — waiting" : "Room", { code:Remote.getCode() });
+        else if (announced) Remote.setBanner("wait","Waiting for partner");
+        announced=false;
+      }
     },
     onStatus: (st)=>{ if (st==="error") Remote.setBanner("err","Connection problem — retrying…");
       else if (st==="closed") Remote.setBanner("err","Disconnected"); },
     onLeave: ()=>{ exitRemote(); },
   };
   try {
-    await Remote.start({ role, code, me:{ name:myName, gender:myGender }, hooks });
-    beginRemoteGame(role);
+    const c = await Remote.start({ role, code, me:{ name:myName, gender:myGender }, hooks });
+    buildBoard(); renderAll();
+    if (role==="host"){ Remote.setBanner("wait","Room",{code:c}); logEvent("start","Room "+c+" is open",""); if (!announced) openWaitingRoom(c); }
+    else {
+      Remote.setBanner("wait","Connecting to "+c+"…");
+      setTimeout(()=>{ if (S.mode==="remote" && remoteRole==="guest" && !remoteSynced)
+        toast(`Still looking for room ${c}. Check the code with your partner — their phone needs to stay on this screen.`, { ms:6000 }); }, 9000);
+    }
   } catch (e) {
-    S.mode="local"; S.myPlayer=null;
-    alert("Couldn't start remote play: " + (e.message||e));
-    openLobby();
+    document.body.classList.remove("is-remote");
+    S.mode="local"; S.myPlayer=null; remoteRole=null;
+    exitRemote();
+    toast("Couldn't connect: " + (e.message||e), { ms:5000 });
   }
 }
 
-/* ---------- Wire up ---------- */
-function openHelp(){
-  const back=el("div","modal-back"), box=el("div","modal help-modal");
-  box.innerHTML=`<h2>How to play 💞</h2><ul class="help-list">
-    <li>🎲 Tap the die and take turns moving along the board.</li>
-    <li>🪜 Ladders lift you up — and earn a Ladder of Love quest.</li>
-    <li>🐍 Snakes slide you down — make it up with a Snake's Forfeit.</li>
-    <li>💕 Heart tiles draw a love quest. Pick Romantic, Fun or Spicy in Settings.</li>
-    <li>💛 Passing any quest is always okay.</li>
-    <li>🏆 First to tile 100 wins — and claims the winner's prize set in Settings.</li></ul>`;
-  const ok=el("button","primary-btn","Got it 💖"); ok.onclick=()=>back.remove();
-  box.appendChild(ok); back.appendChild(box);
-  back.onclick=(e)=>{ if(e.target===back) back.remove(); };
-  document.getElementById("overlay").appendChild(back);
-}
-
-/* ---------- State extensions for the new UI ---------- */
-Object.assign(S, { round:1, log:[], activeQuest:null, mode:"local", myPlayer:null, questPack:"together" });
-
 /* ---------- Wire up controls ---------- */
-document.getElementById("die").onclick = spin;
+dieEl.onclick = roll;
 document.getElementById("settingsBtn").onclick = ()=>openSetup(false);
-document.getElementById("menuBtn").onclick = openHelp;
+document.getElementById("helpBtn").onclick = openHelp;
+document.getElementById("moodChip").onclick = openMood;
+document.getElementById("lastMove").onclick = openStory;
 
 document.getElementById("qcDone").onclick = ()=>{
-  if (!questControllable()) return;
-  if (S.activeQuest && S.activeQuest.who) logEvent("heart", `${S.activeQuest.who} completed a quest`, "💖 well done");
-  clearQuest(); rbroadcast();
+  if (!questControllable() || !S.activeQuest) return;
+  const a=S.activeQuest.actor; if (S.stats[a]) S.stats[a].quests++;
+  if (S.activeQuest.who) logEvent("quest", `${S.activeQuest.who} completed a quest`, "💖 well done");
+  clearQuest(); Music.sfxStep(); renderAll(); saveGame(); rbroadcast();
 };
-document.getElementById("qcPass").onclick = ()=>{ if(!questControllable()) return; clearQuest(); rbroadcast(); };
+document.getElementById("qcPass").onclick = ()=>{
+  if (!questControllable() || !S.activeQuest) return;
+  const a=S.activeQuest.actor; if (S.stats[a]) S.stats[a].passes++;
+  clearQuest(); saveGame(); rbroadcast();
+};
 document.getElementById("qcClose").onclick = ()=>{ hideQuestPopup(); };
+document.addEventListener("keydown",(e)=>{
+  if (e.key==="Escape" && questShown() && !questControllable()) hideQuestPopup();
+  if ((e.key===" "||e.key==="Enter") && (e.target===document.body) && !modalOpen() && !questShown()){ e.preventDefault(); roll(); }
+});
 
 const musicBtn=document.getElementById("musicBtn");
-const paintMusicBtn=()=>musicBtn.style.opacity=S.musicEnabled?1:0.45;
-musicBtn.onclick=()=>{ S.musicEnabled=!S.musicEnabled; set("snl_music_enabled",S.musicEnabled); Music.unlock(); Music.setOn(S.musicEnabled); if(S.musicEnabled)Music.start(); paintMusicBtn(); };
+function paintMusicBtn(){ musicBtn.classList.toggle("off",!S.musicEnabled); musicBtn.setAttribute("aria-pressed",S.musicEnabled);
+  musicBtn.querySelector(".slash").style.display = S.musicEnabled ? "none" : ""; }
+musicBtn.onclick=()=>{ S.musicEnabled=!S.musicEnabled; set("snl_music_enabled",S.musicEnabled); Music.unlock(); Music.setOn(S.musicEnabled); if(S.musicEnabled)Music.start(); paintMusicBtn();
+  toast(S.musicEnabled ? "Music on 🎵" : "Music off", { ms:1400 }); if (window.Cloud) Cloud.schedulePush(); };
 paintMusicBtn();
-addEventListener("pointerdown",function once(){ Music.unlock(); if(S.musicEnabled)Music.start(); removeEventListener("pointerdown",once); });
-
+addEventListener("pointerdown",function once(e){ if (e.target && e.target.closest && e.target.closest("#musicBtn")) return; Music.unlock(); if(S.musicEnabled)Music.start(); removeEventListener("pointerdown",once); });
 
 (async ()=>{
   await loadAvatars();
-  buildBoard();
-  questIntro();
-  renderAll();
   const haveNames=!!(S.p1.name&&S.p2.name);
-  if (!haveNames){ openLobby(); }
+  if (haveNames) loadGame();
+  buildBoard();
+  renderAll();
+  renderQuestFromState();
+
+  // Invite links: ogbara.com.au/couples/?join=ABCD drops your partner straight into the room
+  let joinCode=null;
+  try { const q=new URLSearchParams(location.search); const c=q.get("join");
+    if (c && window.Remote && Remote.validCode(Remote.normCode(c))) joinCode=Remote.normCode(c);
+    if (c) history.replaceState(null,"",location.pathname); } catch {}
+  if (joinCode) openRemoteLobby({ code:joinCode });
+  else if (!haveNames) openWelcome();
+  else if (S.log.length && !S.winner && (S.p1.position||S.p2.position)) toast(`Welcome back — it's ${name(S.current)}'s turn`, { ms:2600 });
 
   /* ---------------- Cloud sync (optional account) ---------------- */
   if (window.Cloud) Cloud.init("couples", {
@@ -1342,6 +1723,7 @@ addEventListener("pointerdown",function once(){ Music.unlock(); if(S.musicEnable
       ultimatePrompt:S.ultimatePrompt, musicEnabled:S.musicEnabled, loveMode:S.loveMode, difficulty:S.difficulty,
     }),
     apply: async (st) => {
+      if (S.mode==="remote") return; // never let a background sync rename players mid remote game
       if (st.p1){ S.p1.name=st.p1.name||S.p1.name; S.p1.gender=st.p1.gender||S.p1.gender; }
       if (st.p2){ S.p2.name=st.p2.name||S.p2.name; S.p2.gender=st.p2.gender||S.p2.gender; }
       if (st.ultimatePrompt!==undefined) S.ultimatePrompt=st.ultimatePrompt;
@@ -1355,13 +1737,21 @@ addEventListener("pointerdown",function once(){ Music.unlock(); if(S.musicEnable
       await loadAvatars();
       avatarSync();
       buildBoard();
-      if (!S.activeQuest) questIntro();
       renderAll();
     },
   });
   if (window.Cloud) avatarSync();
 })();
-if ("serviceWorker" in navigator) addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+
+/* Service worker + a gentle nudge when a new version has landed */
+if ("serviceWorker" in navigator) addEventListener("load",()=>{
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register("./sw.js").then((reg)=>{
+    reg.addEventListener("updatefound",()=>{ const nw=reg.installing; if(!nw) return;
+      nw.addEventListener("statechange",()=>{ if (nw.state==="activated" && hadController)
+        toast("A fresh version of the game is ready.", { action:"Refresh", onAction:()=>location.reload(), ms:9000 }); }); });
+  }).catch(()=>{});
+});
 </script>
 </body>
 </html>
