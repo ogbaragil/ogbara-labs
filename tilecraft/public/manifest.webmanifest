@@ -1,7 +1,7 @@
 {
   "name": "Tilecraft — crossword tile game",
   "short_name": "Tilecraft",
-  "description": "Build words on a 15×15 board. Solo against the computer or pass-and-play for two.",
+  "description": "Build words on a 15×15 board. Solo against the computer, pass-and-play for two, or online.",
   "id": "/",
   "start_url": "./",
   "scope": "./",
