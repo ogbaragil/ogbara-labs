@@ -61,6 +61,6 @@ Edit `public/index.html`, then bump `CACHE` in `public/sw.js`
 ## Data
 
 Progress is stored in the player's browser (`localStorage`): best score,
-unlocked sectors, stars, Workshop credits and upgrades, control settings, and
-up to 12 custom maps. Nothing is sent anywhere except co-op game messages,
+unlocked sectors, stars, Workshop credits and upgrades, control and sound
+settings, whether the first-game tips have been shown, and up to 12 custom maps. Nothing is sent anywhere except co-op game messages,
 which pass through the Worker while a game is on and aren't stored.
