@@ -128,8 +128,9 @@ export default {
    recorded in reminder_log. Only newly recorded items go into the email;
    if the send fails the records are removed so the next run retries.
 
-   Routing: a bill marked "Paid by" one household member only goes to that
-   person. "Either" or blank goes to everyone in the household.
+   Routing: every household member with email reminders on gets every
+   household bill, whatever its "Paid by" says. Each person can turn their
+   own reminders off in the app's settings.
 
    Dry run: with REMINDER_DRY_RUN = "true" the Worker records and sends
    nothing; it only logs what each digest would contain.
@@ -214,7 +215,6 @@ async function remindUser(env, setting, runDate, dryRun) {
 
   const items = [];
   for (const bill of bills) {
-    if (!isForRecipient(bill, setting.user_id, scope.memberIds)) continue;
     const stage = reminderStage(bill, today, leadDays, overdueNudges);
     if (stage) items.push({ bill, stage });
   }
@@ -287,14 +287,6 @@ function reminderStage(bill, today, leadDays, overdueNudges) {
   return null;
 }
 
-// A bill marked "Paid by" a current household member goes only to them.
-function isForRecipient(bill, userId, memberIds) {
-  const paidBy = String(bill.paid_by || "");
-  if (!paidBy || paidBy === "either") return true;
-  if (paidBy === userId) return true;
-  return !memberIds.includes(paidBy);
-}
-
 function daysBetween(fromDate, toDate) {
   const [fy, fm, fd] = fromDate.split("-").map(Number);
   const [ty, tm, td] = String(toDate).split("-").map(Number);
@@ -312,14 +304,7 @@ async function fetchUserScope(env, userId) {
     env,
     `/rest/v1/household_members?user_id=eq.${encodeURIComponent(userId)}&select=household_id&limit=1`
   ).then(readJsonResponse);
-  const householdId = membership[0]?.household_id || null;
-  if (!householdId) return { householdId: null, memberIds: [userId] };
-
-  const members = await supabaseFetch(
-    env,
-    `/rest/v1/household_members?household_id=eq.${encodeURIComponent(householdId)}&select=user_id`
-  ).then(readJsonResponse);
-  return { householdId, memberIds: members.map((m) => m.user_id) };
+  return { householdId: membership[0]?.household_id || null };
 }
 
 async function fetchCandidateBills(env, userId, householdId, fromDate, toDate) {
