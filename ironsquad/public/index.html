@@ -460,9 +460,9 @@ const KINDS=[
  {name:'Ironclad',speed:20,bspeed:190,hp:40,pts:5000,col:'#c0743a',dark:'#5e3214'}
 ];
 const HEAVY=[null,'#e0d7a0','#c7c46a','#a3b85e','#7f9f52'];
-const POWERS=['star','shield','freeze','bomb','fort','life','rico','spread','mine','turbo','drone'];
-const POWER_NAMES={star:'Rank up',shield:'Shield',freeze:'Freeze',bomb:'Bomb',fort:'Fort',life:'Extra tank',rico:'Ricochet',spread:'Spread shot',mine:'Mines',turbo:'Turbo',drone:'Drone'};
-const POWER_W={star:26,shield:10,freeze:9,bomb:8,fort:8,life:5,rico:10,spread:10,mine:9,turbo:9,drone:8};
+const POWERS=['star','shield','freeze','bomb','fort','life','rico','spread','mine','turbo','drone','hover'];
+const POWER_NAMES={star:'Rank up',shield:'Shield',freeze:'Freeze',bomb:'Bomb',fort:'Fort',life:'Extra tank',rico:'Ricochet',spread:'Spread shot',mine:'Mines',turbo:'Turbo',drone:'Drone',hover:'Hover'};
+const POWER_W={star:26,shield:10,freeze:9,bomb:8,fort:8,life:5,rico:10,spread:10,mine:9,turbo:9,drone:8,hover:6};
 const SPAWNS=[[96,0],[192,0],[0,0]];
 const PSPAWN=[[64,192],[128,192]];
 const PCOL=[['#f2b134','#7a5210'],['#ff7ab8','#7d2a57']];
@@ -577,7 +577,7 @@ function cleanUp(u){const o={};for(const k in UP_MAX)o[k]=Math.max(0,Math.min(UP
 const upOf=i=>i===0?prof.up:cleanUp(remoteUp);
 function makePlayer(i,lvl){const[x,y]=PSPAWN[i],u=upOf(i),glass=playMode==='daily'&&daily&&daily.twist.id==='glass';
  return{idx:i,x,y,dir:0,isPlayer:true,speed:46*(1+u.engine*.08),alive:true,cool:0,shield:3,spawn:.7,lvl:Math.max(lvl||0,u.rank,glass?3:0),anim:0,stun:0,respawnT:0,out:false,
-  armor:u.armor,reload:u.reload,ricoT:0,spreadT:0,turboT:0,droneT:0,droneCool:0,mines:0,slideV:0,tpOn:-1}}
+  armor:u.armor,reload:u.reload,ricoT:0,spreadT:0,turboT:0,droneT:0,droneCool:0,mines:0,slideV:0,tpOn:-1,hoverT:0,ashoreT:0}}
 function applyMap(m){grid.fill(0);pads=[];
  m.rows.forEach((row,ty)=>{[...row].forEach((ch,tx)=>{const v=CH[ch]||0;if(ch==='T')pads.push({x:tx*16,y:ty*16});for(let dy=0;dy<2;dy++)for(let dx=0;dx<2;dx++)grid[(ty*2+dy)*N+tx*2+dx]=v})});
  pads.forEach((p,i)=>{p.to=(i%2===0)?(i+1<pads.length?i+1:-1):i-1});
@@ -597,10 +597,14 @@ function tanks(){return players.concat(enemies)}
 /* ---------- movement ---------- */
 const overlap=(ax,ay,bx,by)=>ax<bx+16&&ax+16>bx&&ay<by+16&&ay+16>by;
 const ovl=(ax,ay,as,bx,by,bs)=>ax<bx+bs&&ax+as>bx&&ay<by+bs&&ay+as>by;
-function canMove(t,nx,ny){const s=t.sz||16;
+function waterCount(t,x,y){const s=t.sz||16,x0=Math.floor(x/C),x1=Math.floor((x+s-.01)/C),y0=Math.floor(y/C),y1=Math.floor((y+s-.01)/C);let n=0;
+ for(let cy=y0;cy<=y1;cy++)for(let cx=x0;cx<=x1;cx++)if(grid[cy*N+cx]===3)n++;return n}
+const onWater=t=>waterCount(t,t.x,t.y)>0;
+function canMove(t,nx,ny){const s=t.sz||16,hov=!!t.isPlayer&&t.hoverT>0,ash=!!t.isPlayer&&!hov&&t.ashoreT>0;let wet=0;
  if(nx<0||ny<0||nx>WD-s||ny>WD-s)return false;
  const x0=Math.floor(nx/C),x1=Math.floor((nx+s-.01)/C),y0=Math.floor(ny/C),y1=Math.floor((ny+s-.01)/C);
- for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const v=grid[y*N+x];if(v===1&&t.boss)continue;if(v===1||v===2||v===3||v===5||v===6||v===7)return false}
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const v=grid[y*N+x];if(v===1&&t.boss)continue;if(v===3&&(hov||ash)){wet++;continue}if(v===1||v===2||v===3||v===5||v===6||v===7)return false}
+ if(ash&&wet>waterCount(t,t.x,t.y))return false;
  for(const o of tanks())if(o!==t&&o.alive){const os=o.sz||16;if(ovl(nx,ny,s,o.x,o.y,os)&&!ovl(t.x,t.y,s,o.x,o.y,os))return false}
  return true}
 function crush(t){const s=t.sz||16,x0=Math.floor(t.x/C),x1=Math.floor((t.x+s-.01)/C),y0=Math.floor(t.y/C),y1=Math.floor((t.y+s-.01)/C);
@@ -630,8 +634,13 @@ function killEnemy(e,by){e.alive=false;const h=(e.sz||16)/2;fx('wreck',e.x+h,e.y
   pop(e.x+h,e.y+h-2,mult>1?p+' ×'+mult:p);if(mult>1)sfx('combo');
   const kp=players[by];if(combo.n===5&&kp&&kp.alive&&kp.lvl<3){kp.lvl++;pop(kp.x+8,kp.y-2,'RANK UP');sfx('power')}}}
 function killPlayer(p){fx('wreck',p.x+8,p.y+8,p.dir);p.alive=false;lostTank=true;boom(p.x+8,p.y+8,true);sfx('big');buzzP(p.idx,120);p.respawnT=1.3}
+const hasWater=()=>{for(let i=0;i<N*N;i++)if(grid[i]===3)return true;return false};
+/* Test hook: ?drop=<power-up> forces every drop to that type and places one on player 1's spawn at the start of each sector. */
+const TEST_DROP=(()=>{try{const v=new URLSearchParams(location.search).get('drop');return POWERS.includes(v)?v:null}catch(e){return null}})();
+function testDrop(){if(TEST_DROP&&mode!=='guest'){const[x,y]=PSPAWN[0];powerup={x,y,type:TEST_DROP,t:14}}}
 function spawnPowerup(){let tx,ty,i=0;do{tx=Math.floor(Math.random()*13);ty=Math.floor(Math.random()*12);i++}while(i<30&&tx>=5&&tx<=7&&ty>=10);
- let r=Math.random()*Object.values(POWER_W).reduce((a,b)=>a+b,0),type='star';for(const k in POWER_W){r-=POWER_W[k];if(r<=0){type=k;break}}
+ const W=Object.assign({},POWER_W);if(!hasWater())delete W.hover;
+ let r=Math.random()*Object.values(W).reduce((a,b)=>a+b,0),type='star';for(const k in W){r-=W[k];if(r<=0){type=k;break}}if(TEST_DROP)type=TEST_DROP;
  powerup={x:tx*16,y:ty*16,type,t:14}}
 function applyPower(p,type){
  score+=500;pop(powerup.x+8,powerup.y+4,POWER_NAMES[type].toUpperCase());sfx('power');
@@ -645,7 +654,12 @@ function applyPower(p,type){
  else if(type==='spread')p.spreadT=15;
  else if(type==='mine')p.mines=Math.min(6,(p.mines||0)+3);
  else if(type==='turbo')p.turboT=12;
- else if(type==='drone'){p.droneT=15;p.droneCool=.4}}
+ else if(type==='drone'){p.droneT=15;p.droneCool=.4}
+ else if(type==='hover'){p.hoverT=12;p.ashoreT=0}}
+function liftAshore(p){p.hoverT=0;p.ashoreT=0;let best=null,bd=1e9;
+ for(let y=0;y<=WD-16;y+=8)for(let x=0;x<=WD-16;x+=8){const d=Math.hypot(x-p.x,y-p.y);if(d<bd&&canMove(p,x,y)){best=[x,y];bd=d}}
+ if(!best){p.hoverT=1;return}
+ fx('splash',p.x+8,p.y+8);p.x=best[0];p.y=best[1];p.slideV=0;fx('splash',p.x+8,p.y+8);sfx('tele');pop(p.x+8,p.y-2,'ASHORE')}
 function hurtPlayer(p){if(p.shield>0)return;
  if(p.armor>0){p.armor--;p.shield=.6;fx('steel',p.x+8,p.y+8);sfx('clink');pop(p.x+8,p.y,'ARMOUR');buzzP(p.idx,60);return}
  killPlayer(p)}
@@ -738,6 +752,8 @@ function update(dt){
     if(p.droneT>0)droneThink(p,dt);
    }
    p.stun-=dt;p.shield-=dt;p.cool-=dt;p.ricoT-=dt;p.spreadT-=dt;p.turboT-=dt;p.droneT-=dt;
+   if(p.hoverT>0){p.hoverT-=dt;if(p.hoverT<=0){p.hoverT=0;if(onWater(p)){p.ashoreT=3;pop(p.x+8,p.y-2,'GET ASHORE')}}}
+   if(p.ashoreT>0){if(!onWater(p))p.ashoreT=0;else{p.ashoreT-=dt;if(p.ashoreT<=0){p.ashoreT=0;liftAshore(p)}}}
   }else if(!overPending){p.respawnT-=dt;if(p.respawnT<=0){if(lives[i]<=0)p.out=true;else{lives[i]--;players[i]=makePlayer(i,0)}}}
  }
  if(!overPending&&players.every(p=>p.out)){overReason='Out of tanks';overPending=1.2}
@@ -913,6 +929,7 @@ function runFx(kind,x,y,a){
  else if(kind==='wreck'){if(gfxFull())wrecks.push({x,y,dir:a&3,boss:a>=4,t:6})}
  else if(kind==='crater'){addScorch(x,y,Math.max(8,a||14),true);flashL=Math.max(flashL,.5)}
  else if(kind==='quake')shake(4,.6);
+ else if(kind==='splash')spark(x,y,9,['#5fe3d0','#c9fff5','#9be7ff'],60,.4,1);
  else if(kind==='muzzle'&&gfxFull())flashes.push({x,y,dir:a|0,t:0});
 }
 const FROST=(()=>{const R=rng(42),s=[];for(const[cx,cy,sx,sy]of[[0,0,1,1],[WD,0,-1,1],[0,WD,1,-1],[WD,WD,-1,-1]])for(let i=0;i<5;i++){
@@ -1098,6 +1115,8 @@ function drawPower(g,type,x,y,edge){
  else if(type==='spread'){g.fillRect(cx-.7,y+3.5,1.4,5);g.fillRect(x+3,cy+1.5,4.5,1.4);g.fillRect(x+8.5,cy+1.5,4.5,1.4);g.beginPath();g.arc(cx,cy+2.2,1.8,0,7);g.fill()}
  else if(type==='mine'){for(const[dx,dy]of[[0,-1],[1,0],[0,1],[-1,0]])g.fillRect(cx+dx*4.2-.8,cy+dy*4.2-.8,1.6,1.6);g.beginPath();g.arc(cx,cy,3.2,0,7);g.fill();g.fillStyle='#e2553f';g.fillRect(cx-.8,cy-.8,1.6,1.6)}
  else if(type==='turbo'){g.beginPath();g.moveTo(x+9.5,y+2.5);g.lineTo(x+4.5,y+9);g.lineTo(x+8,y+9);g.lineTo(x+6.5,y+13.5);g.lineTo(x+11.5,y+7);g.lineTo(x+8,y+7);g.closePath();g.fill()}
+ else if(type==='hover'){g.fillRect(x+4,y+4,8,3.6);g.fillRect(cx-.6,y+2.2,1.2,2.4);g.lineWidth=1.1;
+  for(const wy of[y+10,y+12.6]){g.beginPath();g.moveTo(x+3,wy);g.quadraticCurveTo(x+5.5,wy-1.4,x+8,wy);g.quadraticCurveTo(x+10.5,wy+1.4,x+13,wy);g.stroke()}}
  else if(type==='drone'){g.beginPath();g.moveTo(cx,cy-3.5);g.lineTo(cx+3.5,cy);g.lineTo(cx,cy+3.5);g.lineTo(cx-3.5,cy);g.closePath();g.fill();g.lineWidth=.8;g.beginPath();g.moveTo(x+3,y+3.5);g.lineTo(x+13,y+3.5);g.stroke();g.fillStyle='#161b19';g.fillRect(cx-.8,cy-.8,1.6,1.6)}}
 function introTitle(){if(playMode==='daily'&&daily)return['DAILY CHALLENGE',daily.twist.name.toUpperCase(),daily.twist.id==='night'];
  if(playMode==='custom'&&customMap)return[String(customMap.name||'My map').toUpperCase(),(DIFFS[customMap.diff]||DIFFS.normal).name.toUpperCase()+(customMap.boss?' · BOSS':''),!!customMap.boss];
@@ -1120,6 +1139,10 @@ function render(){
  for(const t of tanks()){if(!t.alive)continue;if(t.spawn>0){drawSpawn(t);continue}
   stampTracks(t);
   if(t.isPlayer&&t.stun>0&&Math.floor(time*12)%2)continue;
+  if(t.isPlayer&&(t.hoverT>0||t.ashoreT>0)&&!((t.ashoreT>0||t.hoverT<2.5)&&Math.floor(time*8)%2)){const hx=t.x+8,hy=t.y+9;
+   if(gfxFull()){ctx.save();ctx.globalCompositeOperation='lighter';glow(hx,hy,14,'95,227,208',.3);ctx.restore()}
+   ctx.strokeStyle='#5fe3d0';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(hx,hy,10,8.5,0,0,7);ctx.stroke();
+   if(onWater(t)){ctx.fillStyle='rgba(225,250,255,.8)';for(let k=0;k<4;k++){const a=time*5+k*1.57;ctx.fillRect(hx+Math.cos(a)*10-.6,hy+Math.sin(a)*8.5-.6,1.2,1.2)}}}
   drawTank(t);
   if(t.isPlayer&&t.shield>0){ctx.save();ctx.strokeStyle=Math.floor(time*12)%2?'#9be7ff':'#ffffff';ctx.lineWidth=1;ctx.setLineDash([2,2]);ctx.lineDashOffset=time*24;ctx.beginPath();ctx.arc(t.x+8,t.y+8,10.5,0,7);ctx.stroke();ctx.restore()}}
  for(const pl of players)if(pl.alive&&pl.droneT>0)drawDrone(pl);
@@ -1242,14 +1265,14 @@ function coopCard(){return `<div class="card"><p class="eyebrow">ONLINE CO-OP</p
  <button class="btn choice" data-act="host"><span class="you" style="background:${PCOL[0][0]}"></span><span><b>HOST A GAME</b><small>You drive the gold tank and get a code to share.</small></span></button>
  <button class="btn ghost choice" data-act="join"><span class="you" style="background:${PCOL[1][0]}"></span><span><b>JOIN A GAME</b><small>Enter the code from your friend's screen. You drive the pink tank.</small></span></button>
  <button class="btn ghost" data-act="title">Back</button></div>`}
-const POWER_DESC={star:'Ranks your tank up: faster shells, then two at a time, then shells that break steel.',shield:'Ten seconds of invulnerability.',freeze:'Every enemy stops dead for eight seconds.',bomb:'Destroys every enemy on the field and dents the Ironclad.',fort:'Turns the beacon walls to steel for sixteen seconds.',life:'One more tank in reserve.',rico:'For fifteen seconds your shells bounce off steel and the edge of the map.',spread:'Fire three shells at once for fifteen seconds.',mine:'Three mines to drop behind you. Tap MINE, or press M.',turbo:'Drive half again as fast for twelve seconds.',drone:'A little drone orbits you and shoots nearby tanks.'};
+const POWER_DESC={star:'Ranks your tank up: faster shells, then two at a time, then shells that break steel.',shield:'Ten seconds of invulnerability.',freeze:'Every enemy stops dead for eight seconds.',bomb:'Destroys every enemy on the field and dents the Ironclad.',fort:'Turns the beacon walls to steel for sixteen seconds.',life:'One more tank in reserve.',rico:'For fifteen seconds your shells bounce off steel and the edge of the map.',spread:'Fire three shells at once for fifteen seconds.',mine:'Three mines to drop behind you. Tap MINE, or press M.',turbo:'Drive half again as fast for twelve seconds.',hover:'Your tank skims across water for twelve seconds. When it starts to blink, head for dry land.',drone:'A little drone orbits you and shoots nearby tanks.'};
 const KIND_DESC=['Slow and steady.','Fast. Gets to the beacon quickly.','Long-range, fast shells.','Armoured. Takes four hits.','The boss. Hit it from behind for the most damage.'];
 function guideCard(){return `<div class="card"><p class="eyebrow">FIELD GUIDE</p><h2>HOW TO PLAY</h2>
  <p>Guard the glowing <b>beacon</b> at the bottom of the map. If it's hit, the game is over. Destroy all the enemy tanks to clear the sector.</p>
  <div class="gsec"><b>THE GROUND</b><ul class="glist">
   <li><span class="chip" style="background:#a8492a"></span><span><b>Brick</b> breaks when shot.</span></li>
   <li><span class="chip" style="background:#7a8691"></span><span><b>Steel</b> holds, unless you're at top rank.</span></li>
-  <li><span class="chip" style="background:#1a4f8a"></span><span><b>Water</b> stops tanks but not shells.</span></li>
+  <li><span class="chip" style="background:#1a4f8a"></span><span><b>Water</b> stops tanks but not shells, unless you're on Hover.</span></li>
   <li><span class="chip" style="background:#2b6a26"></span><span><b>Trees</b> hide tanks underneath.</span></li>
   <li><span class="chip" style="background:#6fa3b8"></span><span><b>Ice</b> makes you slide.</span></li>
   <li><span class="chip" style="background:#b8322a"></span><span><b>Barrels</b> explode, taking out walls and tanks nearby.</span></li>
@@ -1272,8 +1295,8 @@ function newGame(at,pm){initAudio();SFX.start();playMode=pm||'normal';if(playMod
  coop=playMode==='normal'&&mode==='host'&&!!net&&net.peer;score=0;
  const glass=playMode==='daily'&&daily.twist.id==='glass';lives=glass?[0,0]:[3+(prof.up.spare|0),3+(cleanUp(remoteUp).spare|0)];
  level=at==null?(playMode==='normal'?startSel:0):at;remote={d:null,f:false,m:false};evq=[];flawless=0;
- setEditUI(false);loadLevel(null);state='play';introT=1.8;hide();wake();hostScreen('play',null,true);if(playMode!=='custom')setTimeout(coach,1900)}
-function nextLevel(){level++;loadLevel(players);state='play';introT=1.8;hide();hostScreen('play',null,true)}
+ setEditUI(false);loadLevel(null);testDrop();state='play';introT=1.8;hide();wake();hostScreen('play',null,true);if(playMode!=='custom')setTimeout(coach,1900)}
+function nextLevel(){level++;loadLevel(players);testDrop();state='play';introT=1.8;hide();hostScreen('play',null,true)}
 function clearData(){const k=KINDS.map((_,i)=>kills[0][i]+kills[1][i]);return{level,name:MAPS[level%MAPS.length].name.toUpperCase(),k,coop,p:kills.map(a=>a.reduce((s,n)=>s+n,0))}}
 const STAR=on=>`<svg class="star${on?' on':''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 21l1.6-7L2 9.2l7.1-.6z"/></svg>`;
 const fmtT=t=>{t=Math.max(0,Math.round(t||0));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
@@ -1399,7 +1422,7 @@ function onNetClosed(){
 function sendSnap(){
  if(!net||!net.peer){evq=[];return}
  const m={t:'s',lv:level,it:r1(Math.max(0,introT)),fz:r1(Math.max(0,freezeT)),ba:baseAlive?1:0,sc:score,li:lives,q:foesLeft(),
-  P:players.map(p=>[r1(p.x),r1(p.y),p.dir,p.alive?1:0,r1(Math.max(0,p.spawn)),r1(Math.max(0,p.shield)),p.lvl,r1(Math.max(0,p.stun)),p.out?1:0,p.armor|0,p.ricoT>0?1:0,p.spreadT>0?1:0,p.turboT>0?1:0,p.droneT>0?1:0,p.mines|0]),
+  P:players.map(p=>[r1(p.x),r1(p.y),p.dir,p.alive?1:0,r1(Math.max(0,p.spawn)),r1(Math.max(0,p.shield)),p.lvl,r1(Math.max(0,p.stun)),p.out?1:0,p.armor|0,p.ricoT>0?1:0,p.spreadT>0?1:0,p.turboT>0?1:0,p.droneT>0?1:0,p.mines|0,p.hoverT>0?(p.hoverT<2.5?2:1):p.ashoreT>0?2:0]),
   E:enemies.map(e=>[e.id,r1(e.x),r1(e.y),e.dir,e.kind,e.hp,e.bonus?1:0,r1(Math.max(0,e.spawn)),r1(Math.max(0,e.flash)),e.maxhp||0]),
   B:bullets.map(b=>[r1(b.x),r1(b.y),b.dir,b.speed,b.rico>0?1:0]),
   U:powerup?[powerup.x,powerup.y,powerup.type,r1(powerup.t)]:null,ev:evq,
@@ -1410,7 +1433,7 @@ function applySnap(m){
  level=m.lv|0;introT=+m.it||0;freezeT=+m.fz||0;baseAlive=!!m.ba;score=+m.sc||0;lives=Array.isArray(m.li)?m.li:lives;netFoes=+m.q||0;
  if(typeof m.g==='string'&&m.g.length===N*N){for(let i=0;i<N*N;i++){const v=m.g.charCodeAt(i)-48;if(!skipCrack&&grid[i]===1&&v===0){grid[i]=0;crackNb(i)}grid[i]=v}skipCrack=false}
  players=(m.P||[]).map((a,i)=>{let p=players[i];if(!p)p={idx:i,isPlayer:true,x:a[0],y:a[1],anim:0};
-  p.tx=a[0];p.ty=a[1];p.dir=a[2];p.alive=!!a[3];p.spawn=a[4];p.shield=a[5];p.lvl=a[6];p.stun=a[7];p.out=!!a[8];p.armor=a[9]|0;p.ricoT=a[10]?1:0;p.spreadT=a[11]?1:0;p.turboT=a[12]?1:0;p.droneT=a[13]?1:0;p.mines=a[14]|0;
+  p.tx=a[0];p.ty=a[1];p.dir=a[2];p.alive=!!a[3];p.spawn=a[4];p.shield=a[5];p.lvl=a[6];p.stun=a[7];p.out=!!a[8];p.armor=a[9]|0;p.ricoT=a[10]?1:0;p.spreadT=a[11]?1:0;p.turboT=a[12]?1:0;p.droneT=a[13]?1:0;p.mines=a[14]|0;{const hv=a[15]|0;p.hoverT=hv===1?9:hv===2?1:0;p.ashoreT=0}
   if(!p.alive||p.spawn>0){p.x=p.tx;p.y=p.ty}return p});
  const old=new Map(enemies.map(e=>[e.id,e]));
  enemies=(m.E||[]).map(a=>{let e=old.get(a[0]);if(!e)e={id:a[0],x:a[1],y:a[2],anim:0,isPlayer:false};
