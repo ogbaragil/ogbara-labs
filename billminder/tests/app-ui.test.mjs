@@ -130,6 +130,21 @@ ok(toggles.every((t) => t.getAttribute("role") === "switch" && doc.getElementByI
 ok(doc.querySelector("#setSyncLine").closest("[aria-live]") && doc.querySelector("#billsGroups").getAttribute("aria-live") === "polite", "sync status and search results are announced");
 ok(doc.querySelector("#pushHint").textContent.trim().length > 0, "phone-notification row never starts blank");
 ok(doc.querySelector("label.search-box .sr-only")?.textContent === "Search bills", "search box has a label");
+const overdueRow = doc.querySelector("#overdueNudgeToggle").closest(".set-row");
+ok(!overdueRow.querySelector(".set-sub") && overdueRow.querySelector('.info-btn[data-info="overdue"]'), "Overdue nudges: long sentence replaced by an 'i' button");
+ok(doc.querySelector("#overdueNudgeToggle").getAttribute("aria-labelledby") === "overdueNudgeLabel" && doc.querySelector("#overdueNudgeLabel").textContent === "Overdue nudges", "its switch is still named just 'Overdue nudges'");
+const toggledBefore = doc.querySelector("#overdueNudgeToggle").checked;
+w.confirmed.length = 0;
+overdueRow.querySelector(".info-btn").click(); await tick();
+ok(/1 day and 7 days after it was due/.test(w.confirmed.at(-1) || "") && doc.querySelector("#overdueNudgeToggle").checked === toggledBefore, "tapping 'i' explains, without flipping the switch");
+w.autoAnswerDialogs = false;
+overdueRow.querySelector(".info-btn").click(); await tick();
+const infoDlg = doc.querySelector(".ui-dialog");
+ok(infoDlg?.querySelector("h2")?.textContent === "Overdue nudges" && infoDlg.querySelector('[data-ui="ok"]').textContent === "Got it" && !infoDlg.querySelector('[data-ui="cancel"]'), "uses the in-app dialog: title, 'Got it', no Cancel");
+infoDlg.querySelector('[data-ui="ok"]').click(); await tick();
+w.autoAnswerDialogs = true;
+const infoBtns = [...doc.querySelectorAll(".info-btn")];
+ok(infoBtns.length === 2 && infoBtns.every((b) => b.getAttribute("type") === "button" && /^About /.test(b.getAttribute("aria-label"))), "every 'i' is a real button with a name screen readers can say");
 
 console.log(fails ? `\n${fails} FAILED` : "\nall passed");
 process.exit(fails ? 1 : 0);
