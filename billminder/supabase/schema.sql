@@ -2,7 +2,7 @@ create table if not exists public.bills (
   id uuid primary key,
   client_bill_id text,
   app_instance_id uuid not null,
-  sync_secret text not null,
+  sync_secret text,
   user_id uuid,
   biller text not null,
   amount numeric(12, 2) not null,
@@ -99,16 +99,13 @@ drop policy if exists "Allow anon update with device secret" on public.bills;
 drop policy if exists "Allow anon delete with device secret" on public.bills;
 drop policy if exists "Allow user settings sync" on public.user_settings;
 
-create policy "Allow anon bill sync with device secret"
-  on public.bills
-  for all
-  to anon
-  using (
-    sync_secret = ((current_setting('request.headers', true)::json ->> 'x-sync-secret'))
-  )
-  with check (
-    sync_secret = ((current_setting('request.headers', true)::json ->> 'x-sync-secret'))
-  );
+-- Anonymous (device-secret) sync has been removed: the hosted app requires
+-- sign-in, so no policy is granted to the anon role. The drop statements above
+-- remove the old anon policy from existing databases.
+
+-- sync_secret only served anonymous sync. New rows no longer write it.
+alter table public.bills
+  alter column sync_secret drop not null;
 
 create policy "Allow user bill sync"
   on public.bills
@@ -210,3 +207,40 @@ create policy "Allow user bill sync"
       else user_id = auth.uid()
     end
   );
+
+-- ============================================================
+-- AI extraction daily cap (functions/api/extract-bill.js)
+-- ============================================================
+create table if not exists public.extraction_usage (
+  user_id uuid not null,
+  day date not null,
+  count integer not null default 0,
+  primary key (user_id, day)
+);
+
+alter table public.extraction_usage enable row level security;
+-- No client policies: only the extract-bill Pages Function (service role) touches this table.
+
+-- Atomically claims one scan for the user on the given day. Returns the new
+-- count, or 0 when the user has already reached p_limit (nothing is changed).
+create or replace function public.increment_extraction_usage(p_user_id uuid, p_day date, p_limit integer)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  new_count integer;
+begin
+  insert into public.extraction_usage as u (user_id, day, count)
+  values (p_user_id, p_day, 1)
+  on conflict (user_id, day) do update
+    set count = u.count + 1
+    where u.count < p_limit
+  returning u.count into new_count;
+  return coalesce(new_count, 0);
+end;
+$$;
+
+revoke all on function public.increment_extraction_usage(uuid, date, integer) from public, anon, authenticated;
+grant execute on function public.increment_extraction_usage(uuid, date, integer) to service_role;
