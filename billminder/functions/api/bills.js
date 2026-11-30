@@ -12,24 +12,47 @@ export async function onRequestGet({ request, env }) {
   const user = authToken ? await getSupabaseUser(env, authToken) : null;
   if (!user) return unauthorized();
 
-  const householdId = await getUserHouseholdId(env, user.id, authToken);
-  const query = householdId
-    ? `/rest/v1/bills?household_id=eq.${encodeURIComponent(householdId)}&select=*`
-    : `/rest/v1/bills?user_id=eq.${encodeURIComponent(user.id)}&select=*`;
-  const response = await supabaseFetch(env, query, {
-    headers: {
-      Authorization: `Bearer ${authToken}`
+  const membership = await getUserHouseholdId(env, user.id, authToken);
+  if (membership.error) return membership.error;
+  const householdId = membership.householdId;
+
+  const scope = householdId
+    ? `household_id=eq.${encodeURIComponent(householdId)}`
+    : `user_id=eq.${encodeURIComponent(user.id)}`;
+
+  // Page through every row. Supabase caps a single response (1,000 rows by
+  // default), and newer clients treat this list as complete, so a silently
+  // truncated list must never be returned.
+  const rows = [];
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const response = await supabaseFetch(
+      env,
+      `/rest/v1/bills?${scope}&select=*&order=id.asc&limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`,
+      { headers: { Authorization: `Bearer ${authToken}` } }
+    );
+    if (!response.ok) {
+      return errorResponse(await response.text(), response.status);
     }
-  });
-
-  if (!response.ok) {
-    return errorResponse(await response.text(), response.status);
+    const batch = await response.json();
+    rows.push(...batch);
+    if (batch.length < PAGE_SIZE) {
+      return listResponse(env, request, authToken, rows);
+    }
   }
+  return errorResponse("Too many bills to sync in one request.", 413);
+}
 
-  const rows = await response.json();
-  return jsonResponse({
-    bills: rows.map(fromSupabaseRow)
-  });
+// Clients that understand deletion records ask for them with ?includeDeleted=1.
+// Older cached clients get the original response shape.
+async function listResponse(env, request, authToken, rows) {
+  const payload = { bills: rows.map(fromSupabaseRow) };
+  if (new URL(request.url).searchParams.get("includeDeleted") === "1") {
+    const deletions = await fetchDeletions(env, authToken, null);
+    if (deletions.error) return deletions.error;
+    payload.deleted = deletions.ids;
+    payload.complete = true;
+  }
+  return jsonResponse(payload);
 }
 
 export async function onRequestPost({ request, env }) {
@@ -43,17 +66,28 @@ export async function onRequestPost({ request, env }) {
   const payload = await request.json().catch(() => null);
   const appInstanceId = payload?.appInstanceId;
   const bills = Array.isArray(payload?.bills) ? payload.bills : [];
-  const householdId = await getUserHouseholdId(env, user.id, authToken);
-  const rows = bills.map((bill) => toSupabaseRow(bill, appInstanceId, user.id, householdId));
+  const membership = await getUserHouseholdId(env, user.id, authToken);
+  if (membership.error) return membership.error;
+  const householdId = membership.householdId;
+  const allRows = bills.map((bill) => toSupabaseRow(bill, appInstanceId, user.id, householdId));
+
+  // Never re-create a bill that was deleted on another device or by a
+  // household partner — tell the client to drop its copy instead.
+  const deletions = await fetchDeletions(env, authToken, allRows.map((row) => row.client_bill_id));
+  if (deletions.error) return deletions.error;
+  const blocked = new Set(deletions.ids);
+  const rows = allRows.filter((row) => !blocked.has(row.client_bill_id));
+
+  const result = await syncUserBills(env, rows, user.id, authToken, householdId);
+  if (result.error) return result.error;
 
   // Safety net: a paid bill should never keep a stored document, even if the
   // client's own delete call (fired when the bill was marked paid) never
   // reached the server — e.g. the app was closed offline before it synced.
-  await purgePaidDocuments(env, rows);
+  // Uses the prepared rows, which carry each bill's real author.
+  await purgePaidDocuments(env, result.prepared, user.id, householdId);
 
-  const result = await syncUserBills(env, rows, user.id, authToken, householdId);
-  if (result.error) return result.error;
-  return jsonResponse({ ok: true, synced: result.synced });
+  return jsonResponse({ ok: true, synced: result.synced, deleted: Array.from(blocked) });
 }
 
 export async function onRequestDelete({ request, env }) {
@@ -73,30 +107,45 @@ export async function onRequestDelete({ request, env }) {
     return jsonResponse({ ok: true, deleted: 0 });
   }
 
-  const householdId = await getUserHouseholdId(env, user.id, authToken);
-  const scopeKey = householdId || user.id;
-  await purgeDocuments(env, scopeKey, clientBillIds);
+  if (clientBillIds.length > MAX_DELETE_IDS) {
+    return errorResponse(`Delete at most ${MAX_DELETE_IDS} bills at a time.`, 400);
+  }
 
-  const inList = `(${clientBillIds.map((id) => `"${encodeURIComponent(id)}"`).join(",")})`;
-  const scope = householdId
-    ? `household_id=eq.${encodeURIComponent(householdId)}`
-    : `user_id=eq.${encodeURIComponent(user.id)}`;
-  const query = `/rest/v1/bills?${scope}&client_bill_id=in.${inList}`;
+  const membership = await getUserHouseholdId(env, user.id, authToken);
+  if (membership.error) return membership.error;
+  const householdId = membership.householdId;
 
-  const response = await supabaseFetch(env, query, {
-    method: "DELETE",
-    headers: {
-      Prefer: "return=minimal",
-      Authorization: `Bearer ${authToken}`
-    }
+  // delete_bills() (supabase/schema.sql) removes the rows and records the
+  // deletions in one transaction, so other devices and the partner find out.
+  const response = await supabaseFetch(env, "/rest/v1/rpc/delete_bills", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${authToken}` },
+    body: JSON.stringify({ p_client_bill_ids: clientBillIds })
   });
 
   if (!response.ok) {
     return errorResponse(await response.text(), response.status);
   }
 
-  return jsonResponse({ ok: true, deleted: clientBillIds.length });
+  const deletedRows = await response.json().catch(() => []);
+  const authorById = new Map((Array.isArray(deletedRows) ? deletedRows : [])
+    .map((row) => [row.deleted_client_bill_id, row.author_id]));
+
+  // Remove stored scans for every requested bill — including ones uploaded
+  // on this device but never synced, which live under the caller's own path.
+  await purgeStoragePaths(env, clientBillIds.flatMap((id) => documentPathsFor({
+    clientBillId: id,
+    authorId: authorById.get(id) || user.id,
+    legacyKeys: [householdId, user.id, authorById.get(id)]
+  })));
+
+  return jsonResponse({ ok: true, deleted: authorById.size });
 }
+
+const PAGE_SIZE = 1000;
+const MAX_PAGES = 20;
+const MAX_DELETE_IDS = 500;
+const DELETION_LOOKBACK_DAYS = 180;
 
 function validateConfig(env) {
   if (!getSupabaseAnonKey(env)) {
@@ -144,24 +193,29 @@ const DOCUMENT_BUCKET = "bill-documents";
 // client already deletes a bill's document directly (functions/api/documents.js)
 // the moment it's marked paid or deleted; this just catches the cases where
 // that call never reached the server.
-async function purgePaidDocuments(env, rows) {
+async function purgePaidDocuments(env, rows, userId, householdId) {
   const targets = rows
     .filter((r) => r.status === "paid")
-    .map((r) => scopedDocPath(r.household_id || r.user_id, r.client_bill_id))
-    .filter(Boolean);
+    .flatMap((r) => documentPathsFor({
+      clientBillId: r.client_bill_id,
+      authorId: r.user_id,
+      legacyKeys: [r.household_id, r.user_id, r.app_instance_id, householdId, userId]
+    }));
   await purgeStoragePaths(env, targets);
 }
 
-async function purgeDocuments(env, scopeKey, clientBillIds) {
-  const targets = clientBillIds
-    .map((id) => scopedDocPath(scopeKey, id))
-    .filter(Boolean);
-  await purgeStoragePaths(env, targets);
-}
-
-function scopedDocPath(scopeKey, clientBillId) {
-  if (!scopeKey || !clientBillId) return null;
-  return `${scopeKey}/${clientBillId}`;
+// A scan's path is fixed when it's uploaded: users/<bill author id>/<client
+// bill id>. The author never changes, so joining or leaving a household no
+// longer strands documents (see functions/api/documents.js). Older uploads
+// used <household id | user id | app instance id>/<client bill id>; those
+// "legacy" paths are cleaned up too, until scripts/migrate-document-paths.mjs
+// has moved them.
+function documentPathsFor({ clientBillId, authorId, legacyKeys = [] }) {
+  if (!clientBillId) return [];
+  const paths = new Set();
+  if (authorId) paths.add(`users/${authorId}/${clientBillId}`);
+  legacyKeys.filter(Boolean).forEach((key) => paths.add(`${key}/${clientBillId}`));
+  return Array.from(paths);
 }
 
 async function purgeStoragePaths(env, paths) {
@@ -199,7 +253,7 @@ function getBearerToken(request) {
 }
 
 async function syncUserBills(env, rows, userId, authToken, householdId) {
-  if (!rows.length) return { synced: 0 };
+  if (!rows.length) return { synced: 0, prepared: [] };
 
   // One request to map existing client_bill_id -> { id, user_id }, instead of a
   // per-bill lookup (the old N+1 pattern blew through Workers subrequest limits).
@@ -233,7 +287,7 @@ async function syncUserBills(env, rows, userId, authToken, householdId) {
     return { error: errorResponse(await response.text(), response.status) };
   }
 
-  return { synced: prepared.length };
+  return { synced: prepared.length, prepared };
 }
 
 async function fetchBillIdMap(env, scope, rows, authToken) {
@@ -263,15 +317,39 @@ async function fetchBillIdMap(env, scope, rows, authToken) {
   return { map };
 }
 
-// Returns the household id the user belongs to, or null. Uses the user's own
-// token; RLS lets a member read their own membership row.
+// Returns { householdId } (null when the user has no household), or { error }
+// if membership couldn't be read. A failed lookup must not be treated as "no
+// household": that would write household bills back as personal ones, or
+// make a client think its partner's bills were deleted.
 async function getUserHouseholdId(env, userId, authToken) {
   const response = await supabaseFetch(env, `/rest/v1/household_members?user_id=eq.${encodeURIComponent(userId)}&select=household_id&limit=1`, {
     headers: authToken ? { Authorization: `Bearer ${authToken}` } : {}
   });
-  if (!response.ok) return null;
+  const rows = response.ok ? await response.json().catch(() => null) : null;
+  if (!Array.isArray(rows)) {
+    return { error: errorResponse("Couldn't check your household right now. Try again shortly.", 503) };
+  }
+  return { householdId: rows[0]?.household_id || null };
+}
+
+// Deletion records the caller can see (their own, and their household's).
+// With clientBillIds: just those bills; without: everything recent.
+async function fetchDeletions(env, authToken, clientBillIds) {
+  let filter;
+  if (clientBillIds) {
+    const ids = clientBillIds.filter(Boolean);
+    if (!ids.length) return { ids: [] };
+    filter = `client_bill_id=in.(${ids.map((id) => `"${encodeURIComponent(id)}"`).join(",")})`;
+  } else {
+    const since = new Date(Date.now() - DELETION_LOOKBACK_DAYS * 86400000).toISOString();
+    filter = `deleted_at=gte.${encodeURIComponent(since)}`;
+  }
+  const response = await supabaseFetch(env, `/rest/v1/bill_deletions?${filter}&select=client_bill_id&limit=10000`, {
+    headers: { Authorization: `Bearer ${authToken}` }
+  });
+  if (!response.ok) return { error: errorResponse(await response.text(), response.status) };
   const rows = await response.json().catch(() => []);
-  return rows[0]?.household_id || null;
+  return { ids: Array.from(new Set(rows.map((row) => row.client_bill_id).filter(Boolean))) };
 }
 
 // sync_secret is no longer written: it only served the removed anonymous mode.

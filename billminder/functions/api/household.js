@@ -13,30 +13,22 @@ export async function onRequestGet({ request, env }) {
 
 // Leave the current household: the leaving user's own authored bills revert to
 // personal, their membership is removed, and any invites they sent are revoked.
+// All three happen in one transaction in leave_household() (supabase/schema.sql),
+// so a failure part-way can't leave the household half-split.
 export async function onRequestDelete({ request, env }) {
   const guard = requireConfig(env);
   if (guard) return guard;
   const user = await requireUser(env, request);
   if (!user.ok) return user.response;
 
-  const membership = await membershipOf(env, user.id);
-  if (!membership) return json({ ok: true, household: null });
-
-  const hid = encodeURIComponent(membership.household_id);
-  await svc(env, `/rest/v1/bills?household_id=eq.${hid}&user_id=eq.${encodeURIComponent(user.id)}`, {
-    method: "PATCH",
-    headers: { Prefer: "return=minimal" },
-    body: JSON.stringify({ household_id: null })
+  const response = await asUser(env, user.token, "/rest/v1/rpc/leave_household", {
+    method: "POST",
+    body: JSON.stringify({})
   });
-  await svc(env, `/rest/v1/household_members?household_id=eq.${hid}&user_id=eq.${encodeURIComponent(user.id)}`, {
-    method: "DELETE",
-    headers: { Prefer: "return=minimal" }
-  });
-  await svc(env, `/rest/v1/household_invites?inviter_id=eq.${encodeURIComponent(user.id)}&status=eq.pending`, {
-    method: "PATCH",
-    headers: { Prefer: "return=minimal" },
-    body: JSON.stringify({ status: "revoked" })
-  });
+  const result = response.ok ? await response.json().catch(() => null) : null;
+  if (!result?.ok) {
+    return json({ error: "Could not leave the household. Try again shortly." }, response.ok ? 400 : 502);
+  }
 
   return json({ ok: true, household: null });
 }
@@ -76,7 +68,7 @@ async function requireUser(env, request) {
   const token = getBearer(request);
   const user = token ? await getUser(env, token) : null;
   if (!user) return { ok: false, response: json({ error: "Sign in to manage your household." }, 401) };
-  return { ok: true, id: user.id, email: user.email || "" };
+  return { ok: true, id: user.id, email: user.email || "", token };
 }
 
 function supabaseUrl(env) {
@@ -100,6 +92,20 @@ function svc(env, path, options = {}) {
     headers: {
       apikey: key,
       Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+      ...(options.headers || {})
+    }
+  });
+}
+
+// Calls Supabase as the signed-in user, so auth.uid() is set inside the
+// database functions.
+function asUser(env, token, path, options = {}) {
+  return fetch(`${supabaseUrl(env)}${path}`, {
+    ...options,
+    headers: {
+      apikey: anonKey(env),
+      Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
       ...(options.headers || {})
     }
