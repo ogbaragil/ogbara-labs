@@ -61,8 +61,21 @@ export async function device(name, token) {
   const dom = new JSDOM(html, { url: "https://cleared.ogbara.com.au/", runScripts: "dangerously", pretendToBeVisual: true });
   const w = dom.window;
   w.crypto.randomUUID = () => crypto.randomUUID();
-  w.scrollTo = () => {}; w.alert = () => {};
-  w.confirmAnswer = true; w.confirmed = []; w.confirm = (msg) => { w.confirmed.push(msg); return w.confirmAnswer; };
+  w.scrollTo = () => {};
+  w.alert = w.confirm = w.prompt = (msg) => { throw new Error(`browser pop-up used: ${msg}`); };
+  // The app's own dialogs: record each one and press OK or Cancel per confirmAnswer.
+  w.confirmAnswer = true; w.confirmed = []; w.promptAnswer = null;
+  new w.MutationObserver((records) => {
+    for (const r of records) for (const n of r.addedNodes) {
+      if (!n.classList?.contains("ui-dialog")) continue;
+      if (w.autoAnswerDialogs === false) continue;
+      w.confirmed.push(n.querySelector(".ui-dialog-body")?.textContent || n.querySelector("h2")?.textContent || "");
+      const input = n.querySelector(".ui-dialog-input");
+      if (input && w.promptAnswer !== null) input.value = w.promptAnswer;
+      const cancel = n.querySelector('[data-ui="cancel"]');
+      setTimeout(() => (w.confirmAnswer || !cancel ? n.querySelector('[data-ui="ok"]') : cancel).click(), 0);
+    }
+  }).observe(w.document.body, { childList: true });
   w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   w.online = true;
   w.fetch = async (path, opts = {}) => {
