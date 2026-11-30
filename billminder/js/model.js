@@ -131,16 +131,23 @@ function needsMethodBills() {
 function dueOn(bill, target) { return dateFromInput(bill.dueDate).getTime() === target.getTime(); }
 
 function clearedRatio() {
-  // Of this calendar month's bills (paid + unpaid), how many are cleared?
-  const now = new Date();
-  const inMonth = (b) => {
-    const d = dateFromInput(b.status === "paid" && b.paidAt ? b.paidAt : b.dueDate);
-    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
-  };
-  const month = state.bills.filter(inMonth);
-  if (!month.length) return 1;
-  const cleared = month.filter((b) => b.status === "paid").length;
-  return cleared / month.length;
+  // Share of this month's bill dollars already paid: paid this month, against
+  // paid + still to pay by month end (overdue included) + automatic debits due
+  // this month. Measured in dollars, so a $5 bill doesn't count like a $1,200 one.
+  const now = startOfDay(new Date());
+  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  const paid = sumAmt(paidThisMonth());
+  const toPay = sumAmt(toPayThisMonth());
+  const auto = sumAmt(state.bills.filter((b) => autoPending(b) && dateFromInput(b.dueDate) <= monthEnd));
+  const total = paid + toPay + auto;
+  return total > 0 ? paid / total : 1;
+}
+
+// Bills the user still has to pay by the end of this month, overdue ones included.
+function toPayThisMonth() {
+  const t = startOfDay(new Date());
+  const end = new Date(t.getFullYear(), t.getMonth() + 1, 0);
+  return state.bills.filter((b) => needsAction(b) && dateFromInput(b.dueDate) <= end).sort(byDue);
 }
 
 function monthBucketKey(d) { return `${d.getFullYear()}-${d.getMonth()}`; }
@@ -244,8 +251,11 @@ function historyMonths(count = 6) {
     out.push({ key: monthBucketKey(ref), date: ref, total: 0, byCategory: {}, actual: true });
   }
   const byKey = Object.fromEntries(out.map((m) => [m.key, m]));
+  // Actual spending: only bills that were paid, counted in the month they
+  // were paid (an unpaid overdue bill isn't money spent).
   state.bills.forEach((bill) => {
-    const d = dateFromInput(bill.dueDate);
+    if (bill.status !== "paid") return;
+    const d = dateFromInput(bill.paidAt || bill.dueDate);
     const k = monthBucketKey(new Date(d.getFullYear(), d.getMonth(), 1));
     const m = byKey[k];
     if (!m) return;

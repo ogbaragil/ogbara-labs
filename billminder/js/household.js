@@ -59,16 +59,16 @@ function maybeAcceptInvite() {
   if (state.inviteToken && hasActiveSession()) promptAcceptInvite();
 }
 
-function promptAcceptInvite() {
+async function promptAcceptInvite() {
   const token = state.inviteToken;
   if (!token) return;
-  const go = confirm("Accept this invitation to share bills with your partner? Your existing bills will be merged into the shared household.");
+  const go = await uiConfirm("You'll both see and edit the same bills, and your existing bills will be added to the shared household.", { title: "Share bills with your partner?", confirmLabel: "Accept invitation", cancelLabel: "Not now" });
   if (!go) { state.inviteToken = ""; return; }
   acceptInvite(token);
 }
 
 async function acceptInvite(token) {
-  if (!hasSyncConnection()) { alert("Sign in first, then open the invite link again."); return; }
+  if (!hasSyncConnection()) { await uiAlert("Sign in first, then open the invite link again.", { title: "Sign in to accept" }); return; }
   try {
     const response = await cloudflareSyncRequest("/api/household/accept", { method: "POST", body: JSON.stringify({ token }) });
     const payload = await response.json().catch(() => null);
@@ -77,10 +77,10 @@ async function acceptInvite(token) {
     state.household = payload.household || null;
     await restoreSupabase().catch(() => {});
     showView("more");
-    alert("You're linked. Bills are now shared with your partner.");
+    await uiAlert("Bills are now shared with your partner.", { title: "You're linked" });
   } catch (err) {
     state.inviteToken = "";
-    alert(err.message || "Could not accept the invitation.");
+    await uiAlert(err.message || "Could not accept the invitation.", { title: "Couldn't accept the invitation" });
   }
 }
 
@@ -107,7 +107,7 @@ async function sendHouseholdInvite() {
 }
 
 async function leaveHousehold() {
-  if (!confirm("Leave this shared household? Bills you added return to your account; shared bills stay with your partner.")) return;
+  if (!(await uiConfirm("Bills you added return to your account; the rest stay with your partner.", { title: "Leave the shared household?", confirmLabel: "Leave household", danger: true }))) return;
   try {
     const response = await cloudflareSyncRequest("/api/household", { method: "DELETE", body: JSON.stringify({}) });
     if (!response.ok) { const p = await response.json().catch(() => null); throw new Error(p?.error || "Could not leave the household."); }
@@ -197,9 +197,9 @@ function setupBillSheet() {
   const catSel = $("#categoryInput");
   if (catSel) {
     fillCategorySelect(catSel, "other");
-    catSel.addEventListener("change", () => {
+    catSel.addEventListener("change", async () => {
       if (catSel.value !== "__new__") { catSel.dataset.prev = catSel.value; return; }
-      const name = prompt("Name your category");
+      const name = await uiPrompt("Category name", { title: "New category", placeholder: "e.g. Childcare", maxLength: 30, confirmLabel: "Add category" });
       const id = name ? addCustomCategory(name) : null;
       fillCategorySelect(catSel, id || catSel.dataset.prev || "other");
     });

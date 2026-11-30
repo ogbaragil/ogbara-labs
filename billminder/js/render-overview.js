@@ -12,7 +12,7 @@ function render() {
   if (!signedIn) return;
   const v = state.view;
   const heads = {
-    overview: [`${greeting()}, ${firstName()} \u{1F44B}`, "Here's what's happening with your bills."],
+    overview: [`${greeting()}, ${firstName()}\u00a0\u{1F44B}`, "Here's what's happening with your bills."],
     bills: ["Bills", "Manage and track all your bills in one place."],
     calendar: ["Calendar", "Tap a day to open its bills."],
     more: ["Settings", ""]
@@ -40,15 +40,13 @@ function paidThisMonth() {
     return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth();
   });
 }
-function billsThisMonthUnpaid() {
-  const t = startOfDay(new Date());
-  const end = new Date(t.getFullYear(), t.getMonth() + 1, 0);
-  return state.bills.filter((b) => needsAction(b) && dateFromInput(b.dueDate) >= t && dateFromInput(b.dueDate) <= end).sort(byDue);
-}
+// After this month AND after the next 7 days, so near month-end a bill
+// isn't listed both under "Due this week" and here.
 function billsLaterThanMonth() {
   const t = startOfDay(new Date());
   const end = new Date(t.getFullYear(), t.getMonth() + 1, 0);
-  return state.bills.filter((b) => needsAction(b) && dateFromInput(b.dueDate) > end).sort(byDue);
+  const after = new Date(Math.max(end.getTime(), addDays(t, 7).getTime()));
+  return state.bills.filter((b) => needsAction(b) && dateFromInput(b.dueDate) > after).sort(byDue);
 }
 function unpaidSorted() { return state.bills.filter((b) => b.status === "unpaid").sort(byDue); }
 
@@ -330,14 +328,14 @@ function renderTiles() {
   const t = startOfDay(new Date());
   const dt = dueTodayBills();
   const wk = state.bills.filter((b) => needsAction(b) && dateFromInput(b.dueDate) > t && dateFromInput(b.dueDate) <= addDays(t, 7));
-  const mo = billsThisMonthUnpaid(), pd = paidThisMonth();
+  const mo = toPayThisMonth(), pd = paidThisMonth();
   const monthEnd = new Date(t.getFullYear(), t.getMonth() + 1, 0);
   const autoIn = (from, to) => state.bills.filter((b) => autoPending(b) && dateFromInput(b.dueDate) >= from && dateFromInput(b.dueDate) <= to);
   const tiles = [
     { focus: "today", label: "Due today", amt: sumAmt(dt), n: dt.length, auto: autoIn(t, t), tone: "red", ic: IC_CAL },
     { focus: "week", label: "Due this week", amt: sumAmt(wk), n: wk.length, auto: autoIn(addDays(t, 1), addDays(t, 7)), tone: "orange", ic: IC_CAL },
-    { focus: "month", label: "Due this month", amt: sumAmt(mo), n: mo.length, auto: autoIn(t, monthEnd), tone: "blue", ic: IC_CAL },
-    { focus: "paidmonth", label: "Paid this month", amt: sumAmt(pd), n: pd.length, auto: [], tone: "green", ic: IC_CHECK }
+    { focus: "month", label: "To pay this month", amt: sumAmt(mo), n: mo.length, auto: autoIn(t, monthEnd), tone: "blue", ic: IC_CAL },
+    { focus: "paidmonth", label: "Paid this month", amt: sumAmt(pd), n: pd.length, auto: [], tone: "green", ic: IC_CHECK, done: true }
   ];
   const wrap = $("#ovStats");
   wrap.className = "tiles";
@@ -345,10 +343,10 @@ function renderTiles() {
     <span class="tile-ic">${t.ic}</span>
     <span class="tile-label">${t.label}</span>
     <span class="tile-amt">${money(t.amt)}</span>
-    <span class="tile-n">${t.n} to pay${t.auto.length ? ` \u00b7 +${money0(sumAmt(t.auto))} auto` : ""}</span>
+    <span class="tile-n">${t.n} ${t.done ? "paid" : "to pay"}</span>${t.auto.length ? `<span class="tile-n tile-auto">+${money0(sumAmt(t.auto))} automatic</span>` : ""}
   </button>`).join("");
   $$("[data-focus]", wrap).forEach((b) => b.addEventListener("click", () => {
-    state.billsFocus = b.dataset.focus;
+    clearBillFilters(); state.billsFocus = b.dataset.focus;
     showView("bills");
   }));
 }
@@ -369,7 +367,7 @@ function renderOvUpcoming() {
     ${auto.length > 3 ? `<div class="list-foot"><button class="link" data-focus="auto" type="button">See all automatic debits (${auto.length})</button></div>` : ""}` : ""}`;
   bindRows(el);
   $$("[data-go]", el).forEach((b) => b.addEventListener("click", () => { state.billsFocus = null; showView(b.dataset.go); }));
-  $$("[data-focus]", el).forEach((b) => b.addEventListener("click", () => { state.billsFocus = b.dataset.focus; showView("bills"); }));
+  $$("[data-focus]", el).forEach((b) => b.addEventListener("click", () => { clearBillFilters(); state.billsFocus = b.dataset.focus; showView("bills"); }));
 }
 
 // "Yes, it came out" / "No" on an automatic bill whose debit date has arrived.
@@ -397,7 +395,7 @@ function renderMonthOverview() {
   const el = $("#ovMonth");
   const ratio = clearedRatio();
   const pct = Math.round(ratio * 100);
-  const remain = billsThisMonthUnpaid();
+  const remain = toPayThisMonth();
   const onTrack = overdueBills().length === 0;
   const C = 2 * Math.PI * 33;
   const dash = (C * Math.max(0, Math.min(1, ratio)));
@@ -410,7 +408,7 @@ function renderMonthOverview() {
     </div>
     <div class="month-copy">
       <h3>${onTrack ? "You're on track!" : "Action needed"}</h3>
-      <p>${onTrack ? `You've paid ${pct}% of your bills this month.` : `${overdueBills().length} overdue \u2014 clear them to get back on track.`}</p>
+      <p>${onTrack ? `You've paid ${pct}% of this month's bills.` : `${overdueBills().length} overdue \u2014 clear ${overdueBills().length === 1 ? "it" : "them"} to get back on track.`}</p>
     </div>
     <div class="month-remain">
       <div class="rl">Remaining</div>
@@ -437,6 +435,6 @@ function renderQuickActions() {
   </button>`).join("");
   $$("[data-act]", el).forEach((btn, i) => btn.addEventListener("click", () => {
     const a = acts[i];
-    if (a.tab) { state.billsTab = a.tab; showView("bills"); } else { showView(a.go); }
+    if (a.tab) { clearBillFilters(); state.billsTab = a.tab; showView("bills"); } else { showView(a.go); }
   }));
 }

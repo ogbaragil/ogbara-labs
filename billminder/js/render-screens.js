@@ -11,9 +11,72 @@ function focusCollection(key) {
   if (key === "week") return { title: "Due this week", bills: state.bills.filter((b) => needsAction(b) && dateFromInput(b.dueDate) > t && dateFromInput(b.dueDate) <= addDays(t, 7)).sort(byDue) };
   if (key === "auto") return { title: "Debits automatically", bills: [...awaitingBills(), ...autoUpcomingBills()] };
   if (key === "nomethod") return { title: "Choose how these are paid", bills: needsMethodBills() };
-  if (key === "month") return { title: "Due this month", bills: billsThisMonthUnpaid() };
+  if (key === "month") return { title: "To pay this month", bills: toPayThisMonth() };
   if (key === "paidmonth") return { title: "Paid this month", bills: paidThisMonth().slice().sort((a, b) => String(b.paidAt || "").localeCompare(String(a.paidAt || ""))) };
   return null;
+}
+
+/* ---- search and filters (Phase 5a) ----
+   Search looks at the biller, notes, reference and category name. Filters
+   narrow by category and by how a bill is paid. Either one switches the
+   Bills screen to a single flat list of matches within the selected tab. */
+function billsFilterActive() {
+  return Boolean((state.billsQuery || "").trim() || state.billsCat || state.billsPay);
+}
+
+function billMatchesFilters(bill) {
+  if (state.billsCat && bill.category !== state.billsCat) return false;
+  if (state.billsPay) {
+    const m = bill.paymentMethod || "unknown";
+    if (state.billsPay === "auto" && !isAutomatic(bill)) return false;
+    if (state.billsPay === "unknown" && m !== "unknown") return false;
+    if (state.billsPay === "manual" && (isAutomatic(bill) || m === "unknown")) return false;
+  }
+  const words = (state.billsQuery || "").toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const hay = [bill.biller, bill.notes, bill.reference, catOf(bill).label].join(" ").toLowerCase();
+  return words.every((w) => hay.includes(w));
+}
+
+function billsForTab(tab) {
+  const byPaidDesc = (a, b) => String(b.paidAt || "").localeCompare(String(a.paidAt || ""));
+  const paid = () => state.bills.filter((b) => b.status === "paid").sort(byPaidDesc);
+  if (tab === "due") return [...overdueBills().slice().sort(byDue), ...billsDueWithin(7).slice().sort(byDue)];
+  if (tab === "paid") return paid();
+  if (tab === "upcoming") return unpaidSorted();
+  return [...unpaidSorted(), ...paid()];
+}
+
+function clearBillFilters() {
+  state.billsQuery = ""; state.billsCat = ""; state.billsPay = "";
+  const s = $("#billsSearch"); if (s) s.value = "";
+}
+
+function syncFilterControls() {
+  const sel = $("#billsCatFilter");
+  if (sel) {
+    // Only categories that are actually in use, plus the one selected.
+    const used = new Set(state.bills.map((b) => b.category));
+    if (state.billsCat) used.add(state.billsCat);
+    const ids = [...CATEGORY_ORDER, ...customCategories().map((c) => c.id)].filter((id) => used.has(id));
+    const html = `<option value="">All categories</option>${ids.map((id) => `<option value="${escapeHtml(id)}">${escapeHtml(catMeta(id).label)}</option>`).join("")}`;
+    if (sel.innerHTML !== html) sel.innerHTML = html;
+    sel.value = state.billsCat || "";
+  }
+  const pay = $("#billsPayFilter"); if (pay) pay.value = state.billsPay || "";
+  const dot = $("#billsFilterDot"); if (dot) dot.hidden = !(state.billsCat || state.billsPay);
+}
+
+function renderFilteredBills(wrap) {
+  const results = billsForTab(state.billsTab).filter(billMatchesFilters);
+  const n = results.length;
+  const head = `<div class="focus-head"><div><span class="focus-title">${n ? `${n} match${n === 1 ? "" : "es"}` : "No matches"}</span>${n ? ` <span class="focus-count">${money(sumAmt(results))}</span>` : ""}</div><button class="link" id="filtersClear" type="button">Clear</button></div>`;
+  const body = n
+    ? `<div class="group-body" style="margin-bottom:18px">${results.map(billRow).join("")}</div>`
+    : `<div class="empty-state"><h3>Nothing matches</h3><p>Try a different word, or clear the filters.</p></div>`;
+  wrap.innerHTML = head + body;
+  bindRows(wrap);
+  $("#filtersClear", wrap)?.addEventListener("click", () => { clearBillFilters(); renderBills(); $("#billsSearch")?.focus(); });
 }
 
 function renderBills() {
@@ -22,8 +85,11 @@ function renderBills() {
   const overdue = overdueBills().slice().sort(byDue);
   const badge = $("#dueSoonBadge"); if (badge) { const n = overdue.length + due.length; badge.textContent = n ? String(n) : ""; }
   renderBillsSummary();
+  syncFilterControls();
   const wrap = $("#billsGroups");
   const tab = state.billsTab;
+
+  if (billsFilterActive()) { state.billsFocus = null; renderFilteredBills(wrap); return; }
 
   if (state.billsFocus) {
     const coll = focusCollection(state.billsFocus);
@@ -84,15 +150,15 @@ function listOrEmpty(bills, emptyMsg) {
 }
 
 function renderBillsSummary() {
-  const mo = billsThisMonthUnpaid(), pd = paidThisMonth(), due = billsDueWithin(7), od = overdueBills();
+  const mo = toPayThisMonth(), pd = paidThisMonth(), due = billsDueWithin(7), od = overdueBills();
   const chips = `${od.length ? `<span class="sum-over">${od.length} overdue</span>` : ""}${due.length ? `<span class="sum-soon">${due.length} due soon</span>` : ""}`;
   $("#billsSummary").innerHTML = `<div class="summary-card">
-    <div class="sum-col"><span class="sum-label">This month</span>
+    <div class="sum-col"><span class="sum-label">To pay this month</span>
       <span class="sum-amt blue">${money(sumAmt(mo))}</span>
-      <span class="sum-sub">${mo.length} bills ${chips}</span></div>
+      <span class="sum-sub">${mo.length} bill${mo.length === 1 ? "" : "s"}</span>${chips ? `<span class="sum-chips">${chips}</span>` : ""}</div>
     <div class="sum-col"><span class="sum-label">Paid this month</span>
       <span class="sum-amt green">${money(sumAmt(pd))}</span>
-      <span class="sum-sub">${pd.length} bills</span></div>
+      <span class="sum-sub">${pd.length} bill${pd.length === 1 ? "" : "s"}</span></div>
   </div>`;
 }
 

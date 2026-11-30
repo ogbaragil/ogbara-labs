@@ -18,6 +18,7 @@ function setupSettings() {
     state.settings.overdueNudges = e.target.checked;
     saveSettings(); scheduleSync(200);
   });
+  $("#themeSelect")?.addEventListener("change", (e) => { setThemePref(e.target.value); renderThemeRow(); });
   $("#rowSyncNow")?.addEventListener("click", () => syncSupabase());
   $("#rowExport")?.addEventListener("click", exportBills);
   $("#rowImport")?.addEventListener("click", () => $("#importInput").click());
@@ -28,8 +29,8 @@ function setupSettings() {
   $("#closeAccountButton")?.addEventListener("click", closeAccountModal);
   $("#saveAccountButton")?.addEventListener("click", closeAccountModal);
   $("#rowLogout")?.addEventListener("click", () => { closeAccountModal(); signOut(); });
-  $("#clearBillsButton")?.addEventListener("click", () => {
-    if (!confirm("Clear all bills? This removes them from this device and, once synced, your account.")) return;
+  $("#clearBillsButton")?.addEventListener("click", async () => {
+    if (!(await uiConfirm("This removes every bill from this device and, once synced, from your account.", { title: "Clear all bills?", confirmLabel: "Clear all bills", danger: true }))) return;
     state.bills.forEach((b) => {
       addTombstone(b.clientBillId || b.id); queueDelete(b.clientBillId || b.id);
       if (b.hasDocument) deleteBillDocument(b.clientBillId);
@@ -46,6 +47,13 @@ function setupSettings() {
   if ($("#emailReminderToggle")) $("#emailReminderToggle").checked = !!state.settings.emailReminders;
   if ($("#overdueNudgeToggle")) $("#overdueNudgeToggle").checked = state.settings.overdueNudges !== false;
   updateEmailReminderHint();
+  renderThemeRow();
+}
+
+function renderThemeRow() {
+  const pref = themePref();
+  const sel = $("#themeSelect"); if (sel) sel.value = pref;
+  const label = $("#themeValue"); if (label) label.textContent = { system: "Match my phone", light: "Light", dark: "Dark" }[pref];
 }
 
 function updateEmailReminderHint() {
@@ -257,7 +265,7 @@ async function signOut() {
     await waitForSyncIdle();
   }
   const pending = state.dirtyBills.length + state.pendingDeletes.length;
-  if (pending && !confirm(`${pending === 1 ? "1 change on this device hasn't" : `${pending} changes on this device haven't`} synced yet and will be lost if you sign out now. Sign out anyway?`)) return;
+  if (pending && !(await uiConfirm(`${pending === 1 ? "1 change on this device hasn't" : `${pending} changes on this device haven't`} synced yet and will be lost if you sign out now.`, { title: "Sign out anyway?", confirmLabel: "Sign out", danger: true }))) return;
   // A signed-out device shouldn't keep receiving this person's reminders.
   await disablePush({ quiet: true });
   clearLocalData();
@@ -282,7 +290,7 @@ function clearLocalData() {
   const keys = [];
   for (let i = 0; i < localStorage.length; i += 1) {
     const key = localStorage.key(i);
-    if (key && (key.startsWith("cleared:") || key.startsWith("bill-minder:")) && key !== AUTH_KEY && key !== REMEMBER_KEY) keys.push(key);
+    if (key && (key.startsWith("cleared:") || key.startsWith("bill-minder:")) && key !== AUTH_KEY && key !== REMEMBER_KEY && key !== THEME_KEY) keys.push(key);
   }
   keys.forEach((key) => localStorage.removeItem(key));
   state.bills = [];
@@ -422,8 +430,10 @@ function pushSupport() {
 
 async function currentPushSubscription() {
   if (!("serviceWorker" in navigator)) return null;
-  const reg = await navigator.serviceWorker.ready;
-  return reg.pushManager ? reg.pushManager.getSubscription() : null;
+  // serviceWorker.ready never settles if the worker failed to install, so
+  // give up after a few seconds rather than leave the row half-drawn.
+  const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((resolve) => setTimeout(() => resolve(null), 4000))]);
+  return reg?.pushManager ? reg.pushManager.getSubscription() : null;
 }
 
 function urlBase64ToUint8Array(text) {
@@ -445,6 +455,8 @@ async function renderPushRow(message = "") {
       : "This browser doesn't support notifications. Email reminders still work.";
     return;
   }
+  if (!hint.textContent) hint.textContent = "Get your daily bill reminder as a notification on this device.";
+  if (!button.dataset.state) { button.hidden = false; button.textContent = "Turn on"; }
   const sub = await currentPushSubscription().catch(() => null);
   const on = Boolean(sub) && Notification.permission === "granted";
   button.hidden = false;

@@ -64,7 +64,7 @@ function openDetailSheet(billId) {
       <div><span class="muted">Category</span><strong>${cat.label}</strong></div>
       <div><span class="muted">Due date</span><strong>${formatDisplayDate(bill.dueDate)}</strong></div>
       <div><span class="muted">Repeats</span><strong>${RECURRENCE[bill.recurrence].label}</strong></div>
-      <div><span class="muted">Reminder</span><strong>${state.settings.reminderLeadDays === 0 ? "On due date" : state.settings.reminderLeadDays + " day(s) before"}</strong></div>
+      <div><span class="muted">Reminder</span><strong>${state.settings.reminderLeadDays === 0 ? "On due date" : `${state.settings.reminderLeadDays} day${state.settings.reminderLeadDays === 1 ? "" : "s"} before`}</strong></div>
       ${bill.notes ? `<div class="dt-wide"><span class="muted">Notes</span><strong>${escapeHtml(bill.notes)}</strong></div>` : ""}
     </div>
     ${payBox}

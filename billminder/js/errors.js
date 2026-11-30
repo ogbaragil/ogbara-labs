@@ -7,7 +7,7 @@
    scripts having loaded. */
 "use strict";
 
-const APP_VERSION = "cleared-26";
+const APP_VERSION = "cleared-27";
 
 (function setupErrorReporting() {
   const sentMessages = new Set();
