@@ -694,3 +694,11 @@ button.tile:active { transform: scale(.985); }
 
 /* ---- Phase 3: phone notifications row ---- */
 .push-actions { display: flex; gap: 6px; flex-shrink: 0; }
+/* Phone notifications: buttons on their own line under the title, lined up with the text. */
+#pushRow { flex-wrap: wrap; row-gap: 10px; }
+#pushRow .push-actions { flex-basis: 100%; padding-left: 56px; }
+#pushRow .push-actions:not(:has(button:not([hidden]))) { display: none; }
+/* "i" info button: small to look at, 44px to tap (the ::after pads the hit area). */
+.info-btn { position: relative; display: inline-grid; place-items: center; width: 22px; height: 22px; margin-left: 6px; padding: 0; vertical-align: -3px; border-radius: 50%; border: 1.5px solid var(--faint); background: transparent; color: var(--muted); cursor: pointer; }
+.info-btn::after { content: ""; position: absolute; inset: -11px; }
+.info-btn:hover, .info-btn:focus-visible { color: var(--primary); border-color: var(--primary); }

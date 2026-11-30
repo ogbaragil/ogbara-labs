@@ -11,8 +11,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=cleared-29">
-    <script src="js/theme.js?v=cleared-29"></script>
+    <link rel="stylesheet" href="styles.css?v=cleared-30">
+    <script src="js/theme.js?v=cleared-30"></script>
   </head>
   <body>
     <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -162,12 +162,12 @@
             </div>
             <div class="set-row set-row-static">
               <span class="set-ic blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
-              <span class="set-main"><span class="set-title" id="overdueNudgeLabel">Overdue nudges</span><span class="set-sub" id="overdueNudgeSub">A reminder 1 day and 7 days after a missed due date</span></span>
-              <input id="overdueNudgeToggle" type="checkbox" class="set-toggle" role="switch" aria-labelledby="overdueNudgeLabel" aria-describedby="overdueNudgeSub" checked>
+              <span class="set-main"><span class="set-title"><span id="overdueNudgeLabel">Overdue nudges</span><button class="info-btn" type="button" data-info="overdue" aria-label="About overdue nudges"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle cx="12" cy="6.5" r="1.6" fill="currentColor"/><path d="M12 10.5v8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></span></span>
+              <input id="overdueNudgeToggle" type="checkbox" class="set-toggle" role="switch" aria-labelledby="overdueNudgeLabel" checked>
             </div>
             <div class="set-row set-row-static" id="pushRow" hidden>
               <span class="set-ic blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></span>
-              <span class="set-main"><span class="set-title">Phone notifications</span><span class="set-sub" id="pushHint" aria-live="polite">Get your daily bill reminder as a notification on this device.</span></span>
+              <span class="set-main"><span class="set-title">Phone notifications<button class="info-btn" type="button" data-info="push" aria-label="About phone notifications"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle cx="12" cy="6.5" r="1.6" fill="currentColor"/><path d="M12 10.5v8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></span><span class="set-sub" id="pushHint" aria-live="polite">Checking…</span></span>
               <span class="push-actions"><button class="btn ghost sm" id="pushTestButton" type="button" hidden>Send a test</button><button class="btn ghost sm" id="pushButton" type="button">Turn on</button></span>
             </div>
           </div>
@@ -429,18 +429,18 @@
     </div>
 
     <!-- App script, split into ordered parts (Phase 4a). Keep this order. -->
-    <script src="js/errors.js?v=cleared-29" defer></script>
-    <script src="js/dates.js?v=cleared-29" defer></script>
-    <script src="js/core.js?v=cleared-29" defer></script>
-    <script src="js/ui.js?v=cleared-29" defer></script>
-    <script src="js/boot.js?v=cleared-29" defer></script>
-    <script src="js/model.js?v=cleared-29" defer></script>
-    <script src="js/render-overview.js?v=cleared-29" defer></script>
-    <script src="js/render-screens.js?v=cleared-29" defer></script>
-    <script src="js/household.js?v=cleared-29" defer></script>
-    <script src="js/detail-modals.js?v=cleared-29" defer></script>
-    <script src="js/settings-auth.js?v=cleared-29" defer></script>
-    <script src="js/storage-sync.js?v=cleared-29" defer></script>
-    <script src="js/main.js?v=cleared-29" defer></script>
+    <script src="js/errors.js?v=cleared-30" defer></script>
+    <script src="js/dates.js?v=cleared-30" defer></script>
+    <script src="js/core.js?v=cleared-30" defer></script>
+    <script src="js/ui.js?v=cleared-30" defer></script>
+    <script src="js/boot.js?v=cleared-30" defer></script>
+    <script src="js/model.js?v=cleared-30" defer></script>
+    <script src="js/render-overview.js?v=cleared-30" defer></script>
+    <script src="js/render-screens.js?v=cleared-30" defer></script>
+    <script src="js/household.js?v=cleared-30" defer></script>
+    <script src="js/detail-modals.js?v=cleared-30" defer></script>
+    <script src="js/settings-auth.js?v=cleared-30" defer></script>
+    <script src="js/storage-sync.js?v=cleared-30" defer></script>
+    <script src="js/main.js?v=cleared-30" defer></script>
   </body>
 </html>

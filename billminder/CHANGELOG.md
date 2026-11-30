@@ -2,6 +2,10 @@
 
 All dates are 2026 (Australia/Sydney).
 
+## Settings tidy-up — "i" buttons (1 Dec)
+- Phone notifications: the long paragraph is gone. The row shows a short status (On for this device / Off / Blocked in settings / Needs the Home Screen app / Not available here) and an "i" button that explains the current state in the app's dialog. Turn on / Turn off and Send a test are unchanged, now on their own line so the heading doesn't wrap on a phone. Problems (e.g. permission refused) open a dialog; a successful test shows "Test sent".
+- Overdue nudges: its sentence ("A reminder 1 day and 7 days after a missed due date") moved behind an "i" button.
+
 ## Follow-up — no inline PDF preview (1 Dec)
 - The inline PDF preview is gone (Gilbert's call): Chrome for Android can't show a PDF inside a page, so it still drew a grey broken box. PDFs now show a simple panel with the file name, size, and Open full screen / Download. Photos still show inline, unchanged.
 - The viewer is titled by biller ("Optus scan"); long file names no longer run off the card.
