@@ -8,26 +8,17 @@ export async function onRequestGet({ request, env }) {
   const configError = validateConfig(env);
   if (configError) return configError;
 
-  const syncSecret = request.headers.get("x-sync-secret");
-  const appInstanceId = new URL(request.url).searchParams.get("appInstanceId");
   const authToken = getBearerToken(request);
   const user = authToken ? await getSupabaseUser(env, authToken) : null;
+  if (!user) return unauthorized();
 
-  if (!user) {
-    const identityError = validateIdentity(appInstanceId, syncSecret);
-    if (identityError) return identityError;
-  }
-
-  const householdId = user ? await getUserHouseholdId(env, user.id, authToken) : null;
-  const query = user
-    ? (householdId
-        ? `/rest/v1/bills?household_id=eq.${encodeURIComponent(householdId)}&select=*`
-        : `/rest/v1/bills?user_id=eq.${encodeURIComponent(user.id)}&select=*`)
-    : `/rest/v1/bills?app_instance_id=eq.${encodeURIComponent(appInstanceId)}&select=*`;
+  const householdId = await getUserHouseholdId(env, user.id, authToken);
+  const query = householdId
+    ? `/rest/v1/bills?household_id=eq.${encodeURIComponent(householdId)}&select=*`
+    : `/rest/v1/bills?user_id=eq.${encodeURIComponent(user.id)}&select=*`;
   const response = await supabaseFetch(env, query, {
     headers: {
-      "x-sync-secret": syncSecret || "",
-      ...(authToken ? { Authorization: `Bearer ${authToken}` } : {})
+      Authorization: `Bearer ${authToken}`
     }
   });
 
@@ -45,91 +36,58 @@ export async function onRequestPost({ request, env }) {
   const configError = validateConfig(env);
   if (configError) return configError;
 
-  const syncSecret = request.headers.get("x-sync-secret");
-  const payload = await request.json().catch(() => null);
-  const appInstanceId = payload?.appInstanceId;
   const authToken = getBearerToken(request);
   const user = authToken ? await getSupabaseUser(env, authToken) : null;
+  if (!user) return unauthorized();
 
-  if (!user) {
-    const identityError = validateIdentity(appInstanceId, syncSecret);
-    if (identityError) return identityError;
-  }
-
+  const payload = await request.json().catch(() => null);
+  const appInstanceId = payload?.appInstanceId;
   const bills = Array.isArray(payload?.bills) ? payload.bills : [];
-  const householdId = user ? await getUserHouseholdId(env, user.id, authToken) : null;
-  const rows = bills.map((bill) => toSupabaseRow(bill, appInstanceId, syncSecret, user?.id || null, householdId));
+  const householdId = await getUserHouseholdId(env, user.id, authToken);
+  const rows = bills.map((bill) => toSupabaseRow(bill, appInstanceId, user.id, householdId));
 
   // Safety net: a paid bill should never keep a stored document, even if the
   // client's own delete call (fired when the bill was marked paid) never
   // reached the server — e.g. the app was closed offline before it synced.
   await purgePaidDocuments(env, rows);
 
-  if (user) {
-    const result = await syncUserBills(env, rows, user.id, authToken, syncSecret || "", householdId);
-    if (result.error) return result.error;
-    return jsonResponse({ ok: true, synced: result.synced });
-  }
-
-  if (rows.length) {
-    const response = await supabaseFetch(env, "/rest/v1/bills", {
-      method: "POST",
-      headers: {
-        Prefer: "resolution=merge-duplicates",
-        "x-sync-secret": syncSecret || "",
-        ...(authToken ? { Authorization: `Bearer ${authToken}` } : {})
-      },
-      body: JSON.stringify(rows)
-    });
-
-    if (!response.ok) {
-      return errorResponse(await response.text(), response.status);
-    }
-  }
-
-  return jsonResponse({ ok: true, synced: rows.length });
+  const result = await syncUserBills(env, rows, user.id, authToken, householdId);
+  if (result.error) return result.error;
+  return jsonResponse({ ok: true, synced: result.synced });
 }
 
 export async function onRequestDelete({ request, env }) {
   const configError = validateConfig(env);
   if (configError) return configError;
 
-  const syncSecret = request.headers.get("x-sync-secret");
+  const authToken = getBearerToken(request);
+  const user = authToken ? await getSupabaseUser(env, authToken) : null;
+  if (!user) return unauthorized();
+
   const payload = await request.json().catch(() => null);
-  const appInstanceId = payload?.appInstanceId;
   const clientBillIds = Array.isArray(payload?.clientBillIds)
     ? payload.clientBillIds.map((id) => String(id)).filter(Boolean)
     : [];
-  const authToken = getBearerToken(request);
-  const user = authToken ? await getSupabaseUser(env, authToken) : null;
-
-  if (!user) {
-    const identityError = validateIdentity(appInstanceId, syncSecret);
-    if (identityError) return identityError;
-  }
 
   if (!clientBillIds.length) {
     return jsonResponse({ ok: true, deleted: 0 });
   }
 
-  const householdId = user ? await getUserHouseholdId(env, user.id, authToken) : null;
-  const scopeKey = householdId || user?.id || appInstanceId;
+  const householdId = await getUserHouseholdId(env, user.id, authToken);
+  const scopeKey = householdId || user.id;
   await purgeDocuments(env, scopeKey, clientBillIds);
 
   const inList = `(${clientBillIds.map((id) => `"${encodeURIComponent(id)}"`).join(",")})`;
-  const scope = user
-    ? (householdId
-        ? `household_id=eq.${encodeURIComponent(householdId)}`
-        : `user_id=eq.${encodeURIComponent(user.id)}`)
-    : `app_instance_id=eq.${encodeURIComponent(appInstanceId)}`;
+  const scope = householdId
+    ? `household_id=eq.${encodeURIComponent(householdId)}`
+    : `user_id=eq.${encodeURIComponent(user.id)}`;
   const query = `/rest/v1/bills?${scope}&client_bill_id=in.${inList}`;
 
   const response = await supabaseFetch(env, query, {
     method: "DELETE",
     headers: {
       Prefer: "return=minimal",
-      "x-sync-secret": syncSecret || "",
-      ...(authToken ? { Authorization: `Bearer ${authToken}` } : {})
+      Authorization: `Bearer ${authToken}`
     }
   });
 
@@ -147,11 +105,8 @@ function validateConfig(env) {
   return null;
 }
 
-function validateIdentity(appInstanceId, syncSecret) {
-  if (!isUuid(appInstanceId) || !isUuid(syncSecret)) {
-    return errorResponse("Missing or invalid sync identity.", 400);
-  }
-  return null;
+function unauthorized() {
+  return errorResponse("Sign in to sync your bills.", 401);
 }
 
 function isUuid(value) {
@@ -192,7 +147,7 @@ const DOCUMENT_BUCKET = "bill-documents";
 async function purgePaidDocuments(env, rows) {
   const targets = rows
     .filter((r) => r.status === "paid")
-    .map((r) => scopedDocPath(r.household_id || r.user_id || r.app_instance_id, r.client_bill_id))
+    .map((r) => scopedDocPath(r.household_id || r.user_id, r.client_bill_id))
     .filter(Boolean);
   await purgeStoragePaths(env, targets);
 }
@@ -243,14 +198,14 @@ function getBearerToken(request) {
   return header.startsWith("Bearer ") ? header.slice("Bearer ".length) : "";
 }
 
-async function syncUserBills(env, rows, userId, authToken, syncSecret, householdId) {
+async function syncUserBills(env, rows, userId, authToken, householdId) {
   if (!rows.length) return { synced: 0 };
 
   // One request to map existing client_bill_id -> { id, user_id }, instead of a
   // per-bill lookup (the old N+1 pattern blew through Workers subrequest limits).
   // In a household we look up across the whole household so a partner's edits
   // update the existing row instead of creating duplicates.
-  const existing = await fetchBillIdMap(env, { userId, householdId }, rows, authToken, syncSecret);
+  const existing = await fetchBillIdMap(env, { userId, householdId }, rows, authToken);
   if (existing.error) return existing;
 
   const prepared = rows.map((row) => {
@@ -269,7 +224,6 @@ async function syncUserBills(env, rows, userId, authToken, syncSecret, household
     method: "POST",
     headers: {
       Prefer: "resolution=merge-duplicates,return=minimal",
-      "x-sync-secret": syncSecret,
       Authorization: `Bearer ${authToken}`
     },
     body: JSON.stringify(prepared)
@@ -282,7 +236,7 @@ async function syncUserBills(env, rows, userId, authToken, syncSecret, household
   return { synced: prepared.length };
 }
 
-async function fetchBillIdMap(env, scope, rows, authToken, syncSecret) {
+async function fetchBillIdMap(env, scope, rows, authToken) {
   const clientIds = rows.map((row) => row.client_bill_id).filter(Boolean);
   const map = new Map();
   if (!clientIds.length) return { map };
@@ -294,7 +248,6 @@ async function fetchBillIdMap(env, scope, rows, authToken, syncSecret) {
   const query = `/rest/v1/bills?${filter}&client_bill_id=in.${inList}&select=id,client_bill_id,user_id`;
   const response = await supabaseFetch(env, query, {
     headers: {
-      "x-sync-secret": syncSecret,
       Authorization: `Bearer ${authToken}`
     }
   });
@@ -321,13 +274,14 @@ async function getUserHouseholdId(env, userId, authToken) {
   return rows[0]?.household_id || null;
 }
 
-function toSupabaseRow(bill, appInstanceId, syncSecret, userId, householdId) {
+// sync_secret is no longer written: it only served the removed anonymous mode.
+// Upserts leave the column untouched on existing rows; new rows store null.
+function toSupabaseRow(bill, appInstanceId, userId, householdId) {
   const clientBillId = String(bill.clientBillId || bill.id || crypto.randomUUID());
   return {
-    id: userId ? (isUuid(bill.remoteId) ? bill.remoteId : crypto.randomUUID()) : bill.id,
+    id: isUuid(bill.remoteId) ? bill.remoteId : crypto.randomUUID(),
     client_bill_id: clientBillId,
     app_instance_id: appInstanceId,
-    sync_secret: syncSecret || crypto.randomUUID(),
     user_id: userId,
     household_id: householdId || null,
     biller: bill.biller,

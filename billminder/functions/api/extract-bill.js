@@ -1,5 +1,8 @@
 const DEFAULT_MODEL = "gpt-4.1-mini";
-const MAX_FILE_BYTES = 50 * 1024 * 1024;
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const DAILY_SCAN_LIMIT = 50;
+const USAGE_TIMEZONE = "Australia/Melbourne";
+const DEFAULT_SUPABASE_URL = "https://qfjudxzxyvqraogwskwc.supabase.co";
 
 const jsonHeaders = {
   "Content-Type": "application/json",
@@ -72,6 +75,19 @@ export async function onRequestPost({ request, env }) {
     }, 500);
   }
 
+  if (!serviceKey(env)) {
+    return jsonResponse({
+      error: "AI extraction is not configured. Add SUPABASE_SERVICE_ROLE_KEY as a Cloudflare Pages secret."
+    }, 500);
+  }
+
+  // Only signed-in users can run extraction — every call costs OpenAI credit.
+  const authToken = getBearer(request);
+  const user = authToken ? await getUser(env, authToken) : null;
+  if (!user?.id) {
+    return jsonResponse({ error: "Sign in to scan bills." }, 401);
+  }
+
   let formData;
   try {
     formData = await request.formData();
@@ -89,7 +105,9 @@ export async function onRequestPost({ request, env }) {
   }
 
   if (file.size > MAX_FILE_BYTES) {
-    return jsonResponse({ error: "File is larger than the 50 MB limit." }, 400);
+    return jsonResponse({
+      error: `File is larger than the ${Math.round(MAX_FILE_BYTES / (1024 * 1024))} MB limit.`
+    }, 400);
   }
 
   const mime = String(file.type || "").toLowerCase();
@@ -100,6 +118,10 @@ export async function onRequestPost({ request, env }) {
   if (!isImage && !isPdf) {
     return jsonResponse({ error: "Only PDF files and bill photos are supported." }, 400);
   }
+
+  // Count this scan against the user's daily cap before calling OpenAI.
+  const usage = await claimDailyScan(env, user.id);
+  if (usage.error) return usage.error;
 
   const bytes = await file.arrayBuffer();
   const base64 = arrayBufferToBase64(bytes);
@@ -181,6 +203,69 @@ Rules:
     notes: stringValue(parsed.notes),
     confidence: clamp(numberValue(parsed.confidence), 0, 1)
   });
+}
+
+/* ---- per-user daily cap (see increment_extraction_usage in supabase/schema.sql) ---- */
+async function claimDailyScan(env, userId) {
+  const response = await fetch(`${supabaseUrl(env)}/rest/v1/rpc/increment_extraction_usage`, {
+    method: "POST",
+    headers: {
+      apikey: serviceKey(env),
+      Authorization: `Bearer ${serviceKey(env)}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      p_user_id: userId,
+      p_day: localDateString(new Date(), USAGE_TIMEZONE),
+      p_limit: DAILY_SCAN_LIMIT
+    })
+  });
+
+  // Fail closed: if usage can't be recorded, don't spend OpenAI credit.
+  if (!response.ok) {
+    return { error: jsonResponse({ error: "AI extraction is temporarily unavailable. Try again later." }, 503) };
+  }
+
+  const count = Number(await response.json().catch(() => null));
+  if (!Number.isFinite(count) || count < 1) {
+    return {
+      error: jsonResponse({
+        error: `You've reached the limit of ${DAILY_SCAN_LIMIT} scans for today. Enter the bill manually or try again tomorrow.`
+      }, 429)
+    };
+  }
+
+  return { count };
+}
+
+function localDateString(date, timeZone) {
+  // en-CA formats as YYYY-MM-DD.
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).format(date);
+}
+
+/* ---- auth helpers (same pattern as the other Pages Functions) ---- */
+function supabaseUrl(env) {
+  return (env.VITE_SUPABASE_URL || env.SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/+$/, "");
+}
+function anonKey(env) { return env.VITE_SUPABASE_ANON_KEY || env.SUPABASE_ANON_KEY || ""; }
+function serviceKey(env) { return env.SUPABASE_SERVICE_ROLE_KEY || ""; }
+
+function getBearer(request) {
+  const header = request.headers.get("Authorization") || "";
+  return header.startsWith("Bearer ") ? header.slice("Bearer ".length) : "";
+}
+
+async function getUser(env, token) {
+  const response = await fetch(`${supabaseUrl(env)}/auth/v1/user`, {
+    headers: { apikey: anonKey(env), Authorization: `Bearer ${token}` }
+  });
+  if (!response.ok) return null;
+  return response.json().catch(() => null);
 }
 
 function extractResponseText(payload) {

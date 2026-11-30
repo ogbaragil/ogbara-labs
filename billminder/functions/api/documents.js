@@ -5,9 +5,9 @@
 //
 // Storage is accessed with the service-role key only, from here — the
 // browser never sees it. Access is scoped by computing the same "scope key"
-// bills.js uses (household id, or user id, or the anon app-instance id) and
-// using it as the object's path prefix, so a request can only ever reach
-// documents that belong to its own scope.
+// bills.js uses (household id, or user id) and using it as the object's path
+// prefix, so a request can only ever reach documents that belong to its own
+// scope. A signed-in session is required; there is no anonymous access.
 const DEFAULT_SUPABASE_URL = "https://qfjudxzxyvqraogwskwc.supabase.co";
 const BUCKET = "bill-documents";
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
@@ -27,8 +27,6 @@ export async function onRequestPost({ request, env }) {
   }
 
   const clientBillId = sanitizeId(formData.get("clientBillId"));
-  const appInstanceId = String(formData.get("appInstanceId") || "").trim();
-  const syncSecret = String(formData.get("syncSecret") || "").trim();
   const file = formData.get("file");
 
   if (!clientBillId) return errorResponse("Missing or invalid clientBillId.", 400);
@@ -43,7 +41,7 @@ export async function onRequestPost({ request, env }) {
   const isPdf = mime === "application/pdf";
   if (!isImage && !isPdf) return errorResponse("Only PDF files and bill photos can be stored.", 400);
 
-  const scope = await resolveScope(request, env, appInstanceId, syncSecret);
+  const scope = await resolveScope(request, env);
   if (scope.error) return scope.error;
 
   const path = `${scope.key}/${clientBillId}`;
@@ -75,11 +73,9 @@ export async function onRequestGet({ request, env }) {
 
   const url = new URL(request.url);
   const clientBillId = sanitizeId(url.searchParams.get("clientBillId"));
-  const appInstanceId = url.searchParams.get("appInstanceId") || "";
-  const syncSecret = url.searchParams.get("syncSecret") || "";
   if (!clientBillId) return errorResponse("Missing or invalid clientBillId.", 400);
 
-  const scope = await resolveScope(request, env, appInstanceId, syncSecret);
+  const scope = await resolveScope(request, env);
   if (scope.error) return scope.error;
 
   const path = `${scope.key}/${clientBillId}`;
@@ -109,11 +105,9 @@ export async function onRequestDelete({ request, env }) {
 
   const payload = await request.json().catch(() => null);
   const clientBillId = sanitizeId(payload?.clientBillId);
-  const appInstanceId = payload?.appInstanceId || "";
-  const syncSecret = payload?.syncSecret || "";
   if (!clientBillId) return jsonResponse({ ok: true, deleted: 0 });
 
-  const scope = await resolveScope(request, env, appInstanceId, syncSecret);
+  const scope = await resolveScope(request, env);
   if (scope.error) return scope.error;
 
   const path = `${scope.key}/${clientBillId}`;
@@ -128,19 +122,13 @@ export async function onRequestDelete({ request, env }) {
 }
 
 /* ---- scoping (mirrors functions/api/bills.js's identity rules) ---- */
-async function resolveScope(request, env, appInstanceId, syncSecret) {
+async function resolveScope(request, env) {
   const authToken = getBearer(request);
   const user = authToken ? await getUser(env, authToken) : null;
+  if (!user?.id) return { error: errorResponse("Sign in to manage scanned documents.", 401) };
 
-  if (user) {
-    const householdId = await getUserHouseholdId(env, user.id, authToken);
-    return { key: householdId || user.id };
-  }
-
-  if (!isUuid(appInstanceId) || !isUuid(syncSecret)) {
-    return { error: errorResponse("Missing or invalid sync identity.", 400) };
-  }
-  return { key: appInstanceId };
+  const householdId = await getUserHouseholdId(env, user.id, authToken);
+  return { key: householdId || user.id };
 }
 
 async function getUserHouseholdId(env, userId, authToken) {
@@ -191,10 +179,6 @@ function serviceKey(env) { return env.SUPABASE_SERVICE_ROLE_KEY || ""; }
 function getBearer(request) {
   const header = request.headers.get("Authorization") || "";
   return header.startsWith("Bearer ") ? header.slice("Bearer ".length) : "";
-}
-
-function isUuid(value) {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value || "");
 }
 
 function sanitizeId(value) {
