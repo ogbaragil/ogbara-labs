@@ -1,13 +1,14 @@
 // Cleared service worker — network-first so deploys always serve fresh files.
 // Falls back to cache only when offline. Bumping CACHE_NAME drops old caches.
-const CACHE_NAME = "cleared-v26";
+const CACHE_NAME = "cleared-v27";
 const PRECACHE = [
   "./",
   "./index.html",
-  "./styles.css?v=cleared-15",
-  "./app.js?v=cleared-23",
+  "./styles.css?v=cleared-16",
+  "./app.js?v=cleared-24",
   "./manifest.webmanifest",
-  "./icons/icon.svg"
+  "./icons/icon.svg",
+  "./icons/icon-192.png"
 ];
 
 self.addEventListener("install", (event) => {
@@ -42,4 +43,35 @@ self.addEventListener("fetch", (event) => {
         caches.match(req).then((cached) => cached || caches.match("./index.html"))
       )
   );
+});
+
+// Phone notifications (Phase 3 step 8). The server sends
+// { title, body, url, tag }; tapping opens Cleared at that address.
+self.addEventListener("push", (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data ? event.data.text() : "" }; }
+  const title = data.title || "Cleared";
+  event.waitUntil(self.registration.showNotification(title, {
+    body: data.body || "You have bills to look at.",
+    icon: "./icons/icon-192.png",
+    badge: "./icons/icon-192.png",
+    tag: data.tag || "cleared",
+    renotify: true,
+    data: { url: typeof data.url === "string" && data.url.startsWith("/") ? data.url : "/" }
+  }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || "/", self.location.origin).href;
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const existing = windows.find((client) => new URL(client.url).origin === self.location.origin);
+    if (existing) {
+      await existing.focus();
+      if ("navigate" in existing) await existing.navigate(target).catch(() => {});
+      return;
+    }
+    await self.clients.openWindow(target);
+  })());
 });

@@ -133,3 +133,16 @@ The reminder Worker runs once a day (22:00 UTC, 9am Sydney in daylight saving) a
 Every reminder sent is recorded in `reminder_log` (bill, person, stage, due date) before sending and removed if the send fails, so nothing is sent twice and a failed send is retried next morning. Reminder windows catch up after a missed run; nothing more than 14 days overdue is sent. `bills.reminded_for` is no longer used.
 
 Set the plain-text Worker variable `REMINDER_DRY_RUN` to `true` to have a run log what it would send without sending or recording anything. Manual runs are disabled (`/run-reminders` returns 503) because `REMINDER_CRON_SECRET` is deliberately not set.
+
+## Household invites by email
+
+Inviting a partner queues an email (`household_invites.send_email`). The reminder Worker, which already holds the Resend key, sends queued invites every 15 minutes (`*/15 * * * *` in `wrangler.reminders.toml`) and records `emailed_at`; a failed send is retried up to 3 times. Each person can create at most 5 invites a day. The invite link is still shown in the app as well.
+
+## Phone notifications
+
+On a device where the person taps "Turn on" (Settings → Phone notifications), the daily reminder also arrives as a notification, alongside the email. On iPhone this needs Cleared added to the Home Screen and opened from there (iOS 16.4 or later). "Send a test" checks delivery.
+
+- The server's VAPID key pair is generated automatically the first time it's needed and kept in `push_keys`, readable only with the service role — no secret to create or copy.
+- Devices are stored in `push_subscriptions` (only known push services are accepted). A device that's been removed, or fails 5 times in a row, is dropped. Signing out turns notifications off for that device.
+- Notifications are deduplicated per channel in `reminder_log`, like email.
+- `worker/webpush.js` (RFC 8291 encryption + RFC 8292 VAPID, Web Crypto only) is shared by the Worker and `functions/api/push.js`.

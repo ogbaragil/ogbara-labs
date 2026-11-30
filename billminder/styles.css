@@ -520,3 +520,6 @@ button.tile:active { transform: scale(.985); }
 .warn-box { background: #fff4e5; border: 1px solid #ffd8a8; color: #8a4b00; }
 .confirm-box p, .suggest-box p { margin: 0 0 10px; }
 .confirm-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---- Phase 3: phone notifications row ---- */
+.push-actions { display: flex; gap: 6px; flex-shrink: 0; }

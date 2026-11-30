@@ -1308,6 +1308,7 @@ function renderMore() {
   const rv = $("#reminderValue");
   if (rv) rv.textContent = leadMap[state.settings.reminderLeadDays] || `${state.settings.reminderLeadDays} days before`;
   if ($("#reminderLeadSelect")) $("#reminderLeadSelect").value = String(state.settings.reminderLeadDays);
+  renderPushRow().catch(() => {});
   if ($("#emailReminderToggle")) $("#emailReminderToggle").checked = !!state.settings.emailReminders;
 
   const an = $("#accountName"); if (an) an.textContent = hasActiveSession() ? name : "Account";
@@ -1484,10 +1485,10 @@ async function sendHouseholdInvite() {
   if (btn) btn.disabled = true;
   if (status) status.textContent = "Creating invitation\u2026";
   try {
-    const response = await cloudflareSyncRequest("/api/household/invite", { method: "POST", body: JSON.stringify({ email }) });
+    const response = await cloudflareSyncRequest("/api/household/invite", { method: "POST", body: JSON.stringify({ email, sendEmail: true }) });
     const payload = await response.json().catch(() => null);
     if (!response.ok) throw new Error(payload?.error || "Could not create the invitation.");
-    state.lastInvite = { email: payload.email, link: payload.link };
+    state.lastInvite = { email: payload.email, link: payload.link, emailQueued: payload.emailQueued === true };
     await loadHousehold();
     renderHousehold();
     renderMore();
@@ -1535,9 +1536,15 @@ function renderHousehold() {
   const pending = (state.sentInvites && state.sentInvites[0]) || state.lastInvite;
   const link = state.lastInvite?.link || "";
   if (pending) {
+    const emailed = pending.emailed_at
+      ? `We emailed the invitation on ${escapeHtml(formatDisplayDate(String(pending.emailed_at).slice(0, 10)))}.`
+      : (pending.emailQueued || pending.send_email)
+        ? "We're emailing them the invitation — it should arrive within about 15 minutes."
+        : "";
     body.innerHTML = `<div class="hh-pending">Invitation pending for <strong>${escapeHtml(pending.email || pending.invite_email || "")}</strong></div>
+      ${emailed ? `<p class="muted">${emailed} They need to sign in (or sign up) with that email address to join.</p>` : ""}
       ${link
-        ? `<label class="field">Share this link with your partner
+        ? `<label class="field">${emailed ? "You can also send them this link" : "Share this link with your partner"}
             <input id="inviteLinkInput" type="text" readonly value="${escapeHtml(link)}"></label>
           <div class="btn-row"><button class="btn ghost" id="copyInviteButton" type="button">Copy link</button>
           <button class="btn ghost" id="newInviteButton" type="button">Cancel / start over</button></div>`
@@ -2478,6 +2485,8 @@ async function signOut() {
   }
   const pending = state.dirtyBills.length + state.pendingDeletes.length;
   if (pending && !confirm(`${pending === 1 ? "1 change on this device hasn't" : `${pending} changes on this device haven't`} synced yet and will be lost if you sign out now. Sign out anyway?`)) return;
+  // A signed-out device shouldn't keep receiving this person's reminders.
+  await disablePush({ quiet: true });
   clearLocalData();
   logout();
 }
@@ -2615,6 +2624,100 @@ function setupInstall() {
     $("#installButton").hidden = true;
   });
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  $("#pushButton")?.addEventListener("click", () => ($("#pushButton").dataset.state === "on" ? disablePush() : enablePush()));
+  $("#pushTestButton")?.addEventListener("click", testPush);
+}
+
+/* ---------------- phone notifications (Phase 3 step 8) ---------------- */
+// iPhone/iPad only allow notifications for Cleared once it's been added to
+// the Home Screen and opened from there; elsewhere any modern browser works.
+function pushSupport() {
+  const standalone = window.matchMedia?.("(display-mode: standalone)")?.matches || navigator.standalone === true;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  if (ios && !standalone) return { ok: false, reason: "ios-browser" };
+  if (!supported) return { ok: false, reason: "unsupported" };
+  return { ok: true };
+}
+
+async function currentPushSubscription() {
+  if (!("serviceWorker" in navigator)) return null;
+  const reg = await navigator.serviceWorker.ready;
+  return reg.pushManager ? reg.pushManager.getSubscription() : null;
+}
+
+function urlBase64ToUint8Array(text) {
+  const base64 = String(text).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = atob(base64 + "===".slice((base64.length + 3) % 4));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+}
+
+async function renderPushRow(message = "") {
+  const row = $("#pushRow"), hint = $("#pushHint"), button = $("#pushButton"), test = $("#pushTestButton");
+  if (!row || !hint || !button) return;
+  const support = pushSupport();
+  if (!hasSyncConnection()) { row.hidden = true; return; }
+  row.hidden = false;
+  if (!support.ok) {
+    button.hidden = true; if (test) test.hidden = true;
+    hint.textContent = support.reason === "ios-browser"
+      ? "On iPhone: tap Share, then Add to Home Screen. Open Cleared from your Home Screen to turn notifications on."
+      : "This browser doesn't support notifications. Email reminders still work.";
+    return;
+  }
+  const sub = await currentPushSubscription().catch(() => null);
+  const on = Boolean(sub) && Notification.permission === "granted";
+  button.hidden = false;
+  button.textContent = on ? "Turn off" : "Turn on";
+  button.dataset.state = on ? "on" : "off";
+  if (test) test.hidden = !on;
+  hint.textContent = message || (Notification.permission === "denied"
+    ? "Notifications are blocked for Cleared. Allow them in your device settings, then try again."
+    : on ? "On for this device. You'll get the daily reminder here as well as by email."
+         : "Get your daily bill reminder as a notification on this device.");
+}
+
+async function enablePush() {
+  // Ask first, straight from the tap: iPhone only allows the prompt then.
+  const permission = await Notification.requestPermission();
+  if (permission !== "granted") { renderPushRow(); return; }
+  try {
+    const keyResponse = await cloudflareSyncRequest("/api/push");
+    const keyPayload = await keyResponse.json().catch(() => null);
+    if (!keyResponse.ok || !keyPayload?.publicKey) throw new Error(keyPayload?.error || "Notifications aren't available right now.");
+    const reg = await navigator.serviceWorker.ready;
+    const existing = await reg.pushManager.getSubscription();
+    const sub = existing || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(keyPayload.publicKey) });
+    const saved = await cloudflareSyncRequest("/api/push", { method: "POST", body: JSON.stringify({ subscription: sub.toJSON() }) });
+    if (!saved.ok) { const p = await saved.json().catch(() => null); throw new Error(p?.error || "Could not turn on notifications."); }
+    renderPushRow("Notifications are on. Tap “Send a test” to check they arrive.");
+  } catch (err) {
+    renderPushRow(err.message || "Could not turn on notifications.");
+  }
+}
+
+// Turns notifications off for this device (also used when signing out).
+async function disablePush({ quiet = false } = {}) {
+  try {
+    const sub = await currentPushSubscription();
+    if (sub) {
+      if (hasActiveSession()) {
+        await cloudflareSyncRequest("/api/push", { method: "DELETE", body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {});
+      }
+      await sub.unsubscribe().catch(() => {});
+    }
+    if (!quiet) renderPushRow("Notifications are off for this device.");
+  } catch {
+    if (!quiet) renderPushRow();
+  }
+}
+
+async function testPush() {
+  const sub = await currentPushSubscription().catch(() => null);
+  if (!sub) { renderPushRow(); return; }
+  const response = await cloudflareSyncRequest("/api/push?test=1", { method: "POST", body: JSON.stringify({ endpoint: sub.endpoint }) });
+  const payload = await response.json().catch(() => null);
+  renderPushRow(response.ok ? "Test sent — it should appear in a few seconds." : (payload?.error || "Could not send a test."));
 }
 
 /* ---------------- storage ---------------- */

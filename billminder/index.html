@@ -7,11 +7,11 @@
     <title>Cleared — bills, cleared</title>
     <meta name="description" content="Scan statements, track due dates and amounts, and never miss a payment.">
     <link rel="manifest" href="manifest.webmanifest">
-    <link rel="apple-touch-icon" href="icons/icon.svg">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=cleared-15">
+    <link rel="stylesheet" href="styles.css?v=cleared-16">
   </head>
   <body>
     <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -143,6 +143,11 @@
               <span class="set-ic blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
               <span class="set-main"><span class="set-title">Overdue nudges</span><span class="set-sub">A reminder 1 day and 7 days after a missed due date</span></span>
               <input id="overdueNudgeToggle" type="checkbox" class="set-toggle" checked>
+            </div>
+            <div class="set-row set-row-static" id="pushRow" hidden>
+              <span class="set-ic blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></span>
+              <span class="set-main"><span class="set-title">Phone notifications</span><span class="set-sub" id="pushHint"></span></span>
+              <span class="push-actions"><button class="btn ghost sm" id="pushTestButton" type="button" hidden>Send a test</button><button class="btn ghost sm" id="pushButton" type="button">Turn on</button></span>
             </div>
           </div>
 
@@ -388,6 +393,6 @@
       </div>
     </div>
 
-    <script src="app.js?v=cleared-23" defer></script>
+    <script src="app.js?v=cleared-24" defer></script>
   </body>
 </html>

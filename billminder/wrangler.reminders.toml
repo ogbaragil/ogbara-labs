@@ -16,4 +16,5 @@ enabled = true
 
 [triggers]
 # 22:00 UTC daily = 9:00am Sydney in daylight saving (AEDT), 8:00am in winter (AEST).
-crons = ["0 22 * * *"]
+# Every 15 minutes: queued household invite emails only.
+crons = ["0 22 * * *", "*/15 * * * *"]
