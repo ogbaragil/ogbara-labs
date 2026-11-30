@@ -536,10 +536,19 @@ textarea { resize: vertical; }
 .ui-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
 .ui-dialog-actions .btn { min-width: 96px; min-height: 44px; }
 .doc-viewer-card { max-width: 560px; }
+.doc-viewer-card .modal-head { gap: 12px; }
+.doc-viewer-card .modal-head h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-viewer-card .modal-head .icon-btn { flex: none; }
 .doc-viewer-body { max-height: 68vh; overflow: auto; border-radius: 12px; background: var(--line-soft); }
 .doc-viewer-body p.muted { padding: 24px; text-align: center; margin: 0; }
 .doc-viewer-img { width: 100%; display: block; border-radius: 12px; }
-.doc-viewer-frame { width: 100%; height: 60vh; border: 0; border-radius: 12px; background: #fff; }
+.doc-panel { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 28px 20px 22px; }
+.doc-panel-ic { color: var(--red); margin-bottom: 10px; }
+.doc-panel-name { margin: 0; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; max-width: 100%; }
+.doc-panel-meta { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+.doc-panel-hint { margin: 12px 0 18px; font-size: 14px; color: var(--ink-soft); }
+.doc-panel-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.doc-panel-actions .btn { min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; }
 .doc-viewer-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding: 10px 2px 2px; }
 .doc-viewer-actions .btn { min-height: 40px; display: inline-flex; align-items: center; text-decoration: none; }
 .doc-viewer-retry { text-align: center; margin: 0 0 20px; }

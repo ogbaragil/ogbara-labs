@@ -2,6 +2,10 @@
 
 All dates are 2026 (Australia/Sydney).
 
+## Follow-up — no inline PDF preview (1 Dec)
+- The inline PDF preview is gone (Gilbert's call): Chrome for Android can't show a PDF inside a page, so it still drew a grey broken box. PDFs now show a simple panel with the file name, size, and Open full screen / Download. Photos still show inline, unchanged.
+- The viewer is titled by biller ("Optus scan"); long file names no longer run off the card.
+
 ## Hotfix — scanned PDFs in the viewer (30 Nov)
 - Scanned PDFs didn't display in Chrome (grey box with a broken-page icon, or "This content is blocked"): the viewer framed the file straight from Supabase Storage, whose responses forbid framing. Scans now come through Cleared's own server and are shown from a local copy, with Open full screen and Download buttons.
 - PDF vs photo is now decided from the file itself, not the file name, so a PDF with a missing or odd name no longer shows as a broken image.
