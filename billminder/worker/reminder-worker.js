@@ -418,10 +418,26 @@ async function sendReminderEmail(
         ? "due tomorrow"
         : `due in ${leadDays} days`;
 
+  // Amount due now (e.g. after a credit) overrides the statement amount.
   const amount =
     formatMoney(
-      Number(bill.amount || 0)
+      Number(
+        bill.amount_due_now ??
+        bill.amount ??
+        0
+      )
     );
+
+  // Bills that debit automatically get a heads-up, not a "pay this" reminder.
+  const isAutomatic =
+    ["direct_debit", "payto", "card_auto"]
+      .includes(bill.payment_method) &&
+    !bill.debit_missed;
+
+  const debitFrom =
+    bill.debit_account_label
+      ? ` from ${bill.debit_account_label}`
+      : "";
 
   const firstName =
     String(
@@ -434,15 +450,22 @@ async function sendReminderEmail(
       : "Hi,";
 
   const subject =
-    `${bill.biller} bill ${dueText}`;
+    isAutomatic
+      ? `${bill.biller} will be debited ${dueText.replace("due ", "")}`
+      : `${bill.biller} bill ${dueText}`;
 
   const textBody = [
     greeting,
     "",
-    `Just a reminder that your ${bill.biller} bill is ${dueText}.`,
+    isAutomatic
+      ? `Heads-up: your ${bill.biller} bill will be debited automatically${debitFrom} on ${formatDateForEmail(bill.due_date)}. Nothing to do unless the debit fails.`
+      : `Just a reminder that your ${bill.biller} bill is ${dueText}.`,
     "",
     `Amount: ${amount}`,
     `Due date: ${formatDateForEmail(bill.due_date)}`,
+    !isAutomatic && bill.biller_code
+      ? `BPAY biller code: ${bill.biller_code}`
+      : "",
     bill.reference
       ? `Reference: ${bill.reference}`
       : "",
@@ -510,7 +533,7 @@ async function sendReminderEmail(
                 margin:0 0 12px;
               "
             >
-              ${escapeHtml(bill.biller)} bill ${escapeHtml(dueText)}
+              ${escapeHtml(subject)}
             </h1>
 
             <p
@@ -521,7 +544,11 @@ async function sendReminderEmail(
                 margin:0 0 24px;
               "
             >
-              Here is your upcoming bill reminder.
+              ${
+                isAutomatic
+                  ? `This will be debited automatically${escapeHtml(debitFrom)}. Nothing to do unless the debit fails.`
+                  : "Here is your upcoming bill reminder."
+              }
             </p>
 
             <div
@@ -554,6 +581,22 @@ async function sendReminderEmail(
                   )
                 )}
               </p>
+
+              ${
+                !isAutomatic && bill.biller_code
+                  ? `
+                    <p
+                      style="
+                        margin:10px 0 0;
+                        font-size:15px;
+                      "
+                    >
+                      <strong>BPAY biller code:</strong>
+                      ${escapeHtml(bill.biller_code)}
+                    </p>
+                  `
+                  : ""
+              }
 
               ${
                 bill.reference
