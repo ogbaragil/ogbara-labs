@@ -15,6 +15,12 @@
 // Older uploads used <household id | user id | app instance id>/<client bill
 // id>. Those are still found, and moved to the fixed path on first view; run
 // scripts/migrate-document-paths.mjs to move the rest in one go.
+//
+// Viewing (hotfix, 30 Nov): GET ?clientBillId=…&raw=1 streams the scan itself
+// from Cleared's own origin, after the same checks. The app turns it into a
+// local copy for the viewer. Chrome won't show a PDF framed straight from
+// Storage (the storage response forbids framing), so the old signed-URL
+// answer (GET without raw=1) is kept only for app versions still cached.
 const DEFAULT_SUPABASE_URL = "https://qfjudxzxyvqraogwskwc.supabase.co";
 const BUCKET = "bill-documents";
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
@@ -92,24 +98,71 @@ export async function onRequestGet({ request, env }) {
   const bill = await findBill(env, ctx, clientBillId);
   if (bill.error) return bill.error;
 
-  const path = fixedPath(bill.row?.user_id || ctx.userId, clientBillId);
-  let signed = await signPath(env, path);
-
-  // Not at the fixed path yet: look for an older upload and move it across.
-  if (signed.missing) {
-    for (const oldPath of legacyPaths(ctx, bill.row, clientBillId)) {
-      const legacy = await signPath(env, oldPath);
-      if (legacy.missing) continue;
-      if (legacy.error) return legacy.error;
-      const moved = await moveObject(env, oldPath, path);
-      signed = moved ? await signPath(env, path) : legacy;
-      break;
-    }
-  }
-
+  const signed = await locateDocument(env, ctx, bill.row, clientBillId);
   if (signed.missing) return errorResponse("This document isn't stored, or was already removed.", 404);
   if (signed.error) return signed.error;
-  return jsonResponse({ ok: true, url: signed.url });
+  if (url.searchParams.get("raw") !== "1") return jsonResponse({ ok: true, url: signed.url });
+  return streamDocument(signed.url);
+}
+
+// Signs the scan's fixed path; if it isn't there yet, finds an older upload
+// and moves it across. Returns { url } (signed), { missing } or { error }.
+async function locateDocument(env, ctx, row, clientBillId) {
+  const path = fixedPath(row?.user_id || ctx.userId, clientBillId);
+  const signed = await signPath(env, path);
+  if (!signed.missing) return signed;
+  for (const oldPath of legacyPaths(ctx, row, clientBillId)) {
+    const legacy = await signPath(env, oldPath);
+    if (legacy.missing) continue;
+    if (legacy.error) return legacy;
+    const moved = await moveObject(env, oldPath, path);
+    return moved ? await signPath(env, path) : legacy;
+  }
+  return { missing: true };
+}
+
+// Fetches the object server-side and returns it from this origin. The type is
+// read from the file's first bytes (a PDF is a PDF even if it was stored as
+// "octet-stream" or its name lost its extension); anything else is sent as a
+// download, never as something the browser might run.
+async function streamDocument(signedUrl) {
+  let upstream;
+  try {
+    upstream = await fetch(signedUrl);
+  } catch {
+    return errorResponse("Couldn't fetch the document right now. Try again shortly.", 502);
+  }
+  if (upstream.status === 400 || upstream.status === 404) return errorResponse("This document isn't stored, or was already removed.", 404);
+  if (!upstream.ok) return errorResponse("Couldn't fetch the document right now. Try again shortly.", 502);
+  const bytes = new Uint8Array(await upstream.arrayBuffer());
+  if (bytes.byteLength > MAX_FILE_BYTES) return errorResponse("This document is too large to show.", 413);
+  const type = sniffDocumentType(bytes) || "application/octet-stream";
+  const extension = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/heic": "heic" }[type] || "bin";
+  return new Response(bytes, {
+    status: 200,
+    headers: {
+      "Content-Type": type,
+      "Content-Length": String(bytes.byteLength),
+      "Content-Disposition": `${type === "application/octet-stream" ? "attachment" : "inline"}; filename="bill-scan.${extension}"`,
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; sandbox"
+    }
+  });
+}
+
+function sniffDocumentType(b) {
+  const at = (i, ...xs) => xs.every((x, k) => b[i + k] === x);
+  const ascii = (i, text) => at(i, ...Array.from(text, (c) => c.charCodeAt(0)));
+  // PDFs may have a few junk bytes before the header; look in the first 1 KB.
+  const head = Math.min(b.length - 5, 1024);
+  for (let i = 0; i <= head; i += 1) if (ascii(i, "%PDF-")) return "application/pdf";
+  if (at(0, 0xff, 0xd8, 0xff)) return "image/jpeg";
+  if (at(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return "image/png";
+  if (ascii(0, "RIFF") && ascii(8, "WEBP")) return "image/webp";
+  if (ascii(0, "GIF87a") || ascii(0, "GIF89a")) return "image/gif";
+  if (ascii(4, "ftyp") && ["heic", "heix", "hevc", "heif", "mif1", "msf1"].some((brand) => ascii(8, brand))) return "image/heic";
+  return null;
 }
 
 export async function onRequestDelete({ request, env }) {
