@@ -483,3 +483,8 @@ create index if not exists reminder_log_user_idx on public.reminder_log (user_id
 
 alter table public.reminder_log enable row level security;
 -- No client policies: only the reminder Worker (service role) reads or writes it.
+
+-- Phase 3 (revised): reminders are on by default for every account.
+-- New accounts get them; each person can turn theirs off in settings.
+alter table public.user_settings
+  alter column email_reminders set default true;
