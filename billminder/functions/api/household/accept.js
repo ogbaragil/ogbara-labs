@@ -12,39 +12,26 @@ export async function onRequestPost({ request, env }) {
   const inviteToken = String(payload?.token || "").trim();
   if (!inviteToken) return json({ error: "Missing invite token." }, 400);
 
-  const inviteResp = await svc(env, `/rest/v1/household_invites?token=eq.${encodeURIComponent(inviteToken)}&select=*&limit=1`);
-  const invite = inviteResp.ok ? (await inviteResp.json())[0] : null;
-  if (!invite || invite.status !== "pending") {
-    return json({ error: "This invitation is no longer valid." }, 400);
-  }
-  if (String(invite.invite_email || "").toLowerCase() !== String(user.email || "").toLowerCase()) {
-    return json({ error: "This invitation was sent to a different email address." }, 403);
-  }
-
-  const existing = await membershipOf(env, user.id);
-  if (existing && existing.household_id !== invite.household_id) {
-    return json({ error: "You're already linked to a household. Leave it first to join another." }, 400);
-  }
-
-  await svc(env, "/rest/v1/household_members", {
+  // Joining, pooling both members' bills and marking the invite accepted all
+  // happen in one transaction in accept_household_invite() (supabase/schema.sql).
+  const response = await fetch(`${supabaseUrl(env)}/rest/v1/rpc/accept_household_invite`, {
     method: "POST",
-    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-    body: JSON.stringify({ household_id: invite.household_id, user_id: user.id, email: user.email || null, role: "member" })
+    headers: { apikey: anonKey(env), Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ p_token: inviteToken })
   });
+  const result = response.ok ? await response.json().catch(() => null) : null;
+  if (!result) return json({ error: "Could not accept the invitation. Try again shortly." }, 502);
 
-  // Pool both members' existing personal bills into the shared household.
-  await svc(env, `/rest/v1/bills?user_id=eq.${encodeURIComponent(invite.inviter_id)}&household_id=is.null`, {
-    method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ household_id: invite.household_id })
-  });
-  await svc(env, `/rest/v1/bills?user_id=eq.${encodeURIComponent(user.id)}&household_id=is.null`, {
-    method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ household_id: invite.household_id })
-  });
-
-  await svc(env, `/rest/v1/household_invites?id=eq.${encodeURIComponent(invite.id)}`, {
-    method: "PATCH",
-    headers: { Prefer: "return=minimal" },
-    body: JSON.stringify({ status: "accepted", accepted_by: user.id, accepted_at: new Date().toISOString() })
-  });
+  const failures = {
+    invalid: ["This invitation is no longer valid.", 400],
+    wrong_email: ["This invitation was sent to a different email address.", 403],
+    already_member: ["You're already linked to a household. Leave it first to join another.", 400],
+    unauthenticated: ["Sign in to accept an invitation.", 401]
+  };
+  if (!result.ok) {
+    const [message, status] = failures[result.error] || ["Could not accept the invitation.", 400];
+    return json({ error: message }, status);
+  }
 
   const household = await currentHousehold(env, user.id);
   return json({ ok: true, household });
