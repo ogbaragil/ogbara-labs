@@ -496,3 +496,27 @@ button.tile:active { transform: scale(.985); }
 .focus-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 2px 2px 12px; }
 .focus-title { font-size: 18px; font-weight: 800; color: var(--ink); }
 .focus-count { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; background: var(--line); color: var(--muted); font-size: 12px; font-weight: 700; margin-left: 4px; }
+
+/* ---- Phase 2: how bills get paid ---- */
+.pill-purple { color: #7c3aed; background: #f1ebff; }
+.gh-purple { color: #7c3aed; }
+.auto-tag { color: #7c3aed; font-weight: 600; }
+.method-banner { display: block; width: 100%; text-align: left; margin: 0 0 12px; padding: 10px 12px; border: 1px dashed #c4b5fd; border-radius: 12px; background: #faf7ff; color: #5b21b6; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.panel-head.auto-head { margin-top: 16px; }
+.pay-box { margin: 14px 0; padding: 14px; border: 1px solid var(--line-soft, #e5e7eb); border-radius: 14px; }
+.pay-box h4 { margin: 0 0 8px; font-size: 14px; }
+.pay-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+.pay-row .muted { min-width: 104px; font-size: 13px; }
+.pay-row strong { flex: 1; word-break: break-all; }
+.pay-note { font-size: 12.5px; color: var(--muted); margin: 6px 0; }
+.pay-link { display: inline-flex; margin-top: 8px; text-decoration: none; }
+.due-now-form { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.due-now-form label { flex: 1; min-width: 160px; }
+.due-now-form .pay-note { flex-basis: 100%; }
+.dt-sub { font-size: 13px; color: var(--muted); margin: -4px 0 8px; }
+.confirm-box, .suggest-box, .warn-box { margin: 12px 0; padding: 12px 14px; border-radius: 14px; font-size: 14px; }
+.confirm-box { background: #f5f0ff; border: 1px solid #ddd0ff; }
+.suggest-box { background: #f0f7ff; border: 1px solid #cfe3ff; }
+.warn-box { background: #fff4e5; border: 1px solid #ffd8a8; color: #8a4b00; }
+.confirm-box p, .suggest-box p { margin: 0 0 10px; }
+.confirm-actions { display: flex; flex-wrap: wrap; gap: 8px; }

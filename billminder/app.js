@@ -67,6 +67,106 @@ const RECURRENCE = {
   yearly:      { label: "Yearly",      months: 12 }
 };
 
+// How a bill gets paid (Phase 2). "auto" methods take the money without the
+// user doing anything, so those bills aren't "you need to pay" items.
+const PAYMENT_METHODS = {
+  direct_debit:  { label: "Direct debit",     auto: true },
+  payto:         { label: "PayTo",            auto: true },
+  card_auto:     { label: "Card auto-charge", auto: true },
+  bpay:          { label: "BPAY" },
+  card_online:   { label: "Card or online" },
+  bank_transfer: { label: "Bank transfer" },
+  other:         { label: "Other" },
+  unknown:       { label: "Unknown" }
+};
+
+function isAutomatic(bill) { return Boolean(PAYMENT_METHODS[bill.paymentMethod]?.auto); }
+// Unpaid, automatic, and the debit hasn't been reported as failed.
+function autoPending(bill) { return bill.status === "unpaid" && isAutomatic(bill) && !bill.debitMissed; }
+// Unpaid and needs the user to pay it (manual methods, or a failed debit).
+function needsAction(bill) { return bill.status === "unpaid" && !autoPending(bill); }
+// An automatic bill whose debit date has arrived: ask "Did $X come out?".
+function awaitingConfirmation(bill) {
+  return autoPending(bill) && dateFromInput(bill.dueDate) <= startOfDay(new Date());
+}
+
+function optionalAmount(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null;
+}
+
+// The amount every total uses: for an unpaid bill, the amount due now when one
+// has been entered (e.g. $5.10 after a credit), otherwise the statement amount;
+// for a paid bill, what was actually paid when recorded.
+function billAmount(bill) {
+  const override = bill.status === "paid" ? optionalAmount(bill.amountPaid) : optionalAmount(bill.amountDueNow);
+  return override ?? (Number(bill.amount) || 0);
+}
+
+// Future occurrences of a recurring bill: the average statement amount of its
+// last (up to) 3 cycles, so variable bills like energy aren't forecast at
+// whatever the latest bill happened to be.
+function projectedAmount(bill) {
+  const recent = seriesMembers(bill)
+    .slice()
+    .sort((a, b) => String(b.dueDate).localeCompare(String(a.dueDate)))
+    .slice(0, 3)
+    .map((b) => Number(b.amount) || 0);
+  if (!recent.length) return Number(bill.amount) || 0;
+  return recent.reduce((t, n) => t + n, 0) / recent.length;
+}
+
+function cleanBillerCode(value) {
+  const digits = String(value || "").replace(/\D/g, "");
+  return digits.length >= 3 && digits.length <= 10 ? digits : "";
+}
+
+// Nickname plus at most the last 4 digits, e.g. "CBA Everyday ••4417". A full
+// card or account number is never kept (bills.js and the database check too).
+function maskAccountLabel(value) {
+  let label = String(value || "").trim().slice(0, 40);
+  if (!label) return "";
+  const digits = label.replace(/\D/g, "");
+  if (digits.length > 4) {
+    label = label.replace(/\d/g, "").replace(/[\s\-\/.\u2022*]+$/, "").replace(/\s{2,}/g, " ").trim();
+    label = `${label} \u2022\u2022${digits.slice(-4)}`.trim();
+  }
+  return label;
+}
+
+function cleanPayUrl(value) {
+  const raw = String(value || "").trim();
+  if (!raw || raw.length > 500) return "";
+  try {
+    const url = new URL(raw);
+    return url.protocol === "https:" ? url.toString() : "";
+  } catch {
+    return "";
+  }
+}
+
+// Suggests a payment method from words already in the bill's notes (the
+// scanner writes things like "Direct debit on 7 Dec"). Only a suggestion:
+// the user confirms it, nothing is set silently.
+function suggestPaymentMethod(bill) {
+  if (!bill || (bill.paymentMethod && bill.paymentMethod !== "unknown")) return null;
+  const text = `${bill.notes || ""} ${bill.paymentNotes || ""}`;
+  if (/\bpay\s?to\b/i.test(text)) return "payto";
+  if (/direct[\s-]?debit|auto(matic(ally)?)?[\s-]?debit|will be debited/i.test(text)) return "direct_debit";
+  if (/(charged|billed)\s+(automatically\s+)?to\s+your\s+(credit\s+|debit\s+)?card|auto[\s-]?(renew|charge)/i.test(text)) return "card_auto";
+  if (/\bbpay\b|biller\s+code/i.test(text) || bill.billerCode) return "bpay";
+  return null;
+}
+
+function paidByLabel(value) {
+  if (!value) return "";
+  if (value === "either") return "Either";
+  if (value === state.auth?.userId) return firstName() || "You";
+  const member = (state.household?.members || []).find((m) => m.userId === value);
+  return member ? String(member.email || "").split("@")[0] || "Partner" : "";
+}
+
 const DEFAULT_SETTINGS = {
   reminderLeadDays: 3,
   emailReminders: false,
@@ -274,6 +374,7 @@ function relativeDue(bill) {
   const due = dateFromInput(bill.dueDate);
   const diff = Math.round((due - today) / 86400000);
   if (bill.status === "paid") return "Paid";
+  if (awaitingConfirmation(bill)) return "Awaiting confirmation";
   if (diff < 0) return `${Math.abs(diff)} day${Math.abs(diff) === 1 ? "" : "s"} overdue`;
   if (diff === 0) return "Due today";
   if (diff === 1) return "Due tomorrow";
@@ -305,12 +406,21 @@ function normalizeBill(bill) {
     rescheduleNotes: bill.rescheduleNotes || "",
     createdAt: bill.createdAt || new Date().toISOString(),
     updatedAt: bill.updatedAt || bill.createdAt || new Date().toISOString(),
-    remindedFor: Array.isArray(bill.remindedFor) ? bill.remindedFor : []
+    remindedFor: Array.isArray(bill.remindedFor) ? bill.remindedFor : [],
+    paymentMethod: PAYMENT_METHODS[bill.paymentMethod] ? bill.paymentMethod : "unknown",
+    billerCode: cleanBillerCode(bill.billerCode),
+    debitAccountLabel: maskAccountLabel(bill.debitAccountLabel),
+    payUrl: cleanPayUrl(bill.payUrl),
+    paidBy: bill.paidBy || "",
+    amountDueNow: optionalAmount(bill.amountDueNow),
+    amountPaid: optionalAmount(bill.amountPaid),
+    debitMissed: Boolean(bill.debitMissed)
   };
 }
 
 function billStatus(bill) {
   if (bill.status === "paid") return "paid";
+  if (awaitingConfirmation(bill)) return "awaiting";
   const today = startOfDay(new Date());
   const due = dateFromInput(bill.dueDate);
   const lead = Number(state.settings.reminderLeadDays) || 0;
@@ -326,23 +436,34 @@ const STATUS_META = {
   "due-today":{ label: "Due today",  color: "#f59e0b" },
   "due-soon": { label: "Due soon",   color: "#6366f1" },
   upcoming:   { label: "Upcoming",   color: "#3b82f6" },
-  paid:       { label: "Paid",       color: "#16a34a" }
+  paid:       { label: "Paid",       color: "#16a34a" },
+  awaiting:   { label: "Awaiting confirmation", color: "#7c3aed" }
 };
 
 /* ---------------- analytics ---------------- */
 function sumUnpaid() {
-  return state.bills.filter((b) => b.status === "unpaid").reduce((t, b) => t + b.amount, 0);
+  return state.bills.filter(needsAction).reduce((t, b) => t + billAmount(b), 0);
 }
 
 function billsDueWithin(days) {
   const today = startOfDay(new Date());
   const limit = addDays(today, days);
-  return state.bills.filter((b) => b.status === "unpaid" && dateFromInput(b.dueDate) >= today && dateFromInput(b.dueDate) <= limit);
+  return state.bills.filter((b) => needsAction(b) && dateFromInput(b.dueDate) >= today && dateFromInput(b.dueDate) <= limit);
 }
 
 function overdueBills() {
   const today = startOfDay(new Date());
-  return state.bills.filter((b) => b.status === "unpaid" && dateFromInput(b.dueDate) < today);
+  return state.bills.filter((b) => needsAction(b) && dateFromInput(b.dueDate) < today);
+}
+
+// Automatic bills: the ones waiting for "Did it come out?", and the rest.
+function awaitingBills() { return state.bills.filter(awaitingConfirmation).sort(byDue); }
+function autoUpcomingBills() { return state.bills.filter((b) => autoPending(b) && !awaitingConfirmation(b)).sort(byDue); }
+// Unpaid bills that need a payment method, ones with a suggestion first.
+function needsMethodBills() {
+  return state.bills
+    .filter((b) => b.status === "unpaid" && b.paymentMethod === "unknown")
+    .sort((a, b) => (suggestPaymentMethod(b) ? 1 : 0) - (suggestPaymentMethod(a) ? 1 : 0) || byDue(a, b));
 }
 
 function dueOn(bill, target) { return dateFromInput(bill.dueDate).getTime() === target.getTime(); }
@@ -375,7 +496,7 @@ function categoryMonthlyRates(windowMonths = 6) {
   state.bills.forEach((b) => {
     const d = dateFromInput(b.dueDate);
     if (d < start || d > end) return;
-    sums[b.category] = (sums[b.category] || 0) + b.amount;
+    sums[b.category] = (sums[b.category] || 0) + billAmount(b);
   });
   const rates = {};
   Object.keys(sums).forEach((c) => { rates[c] = sums[c] / windowMonths; });
@@ -411,9 +532,13 @@ function forecastMonths(count = 6) {
   out.forEach((m) => (scheduled[m.key] = {}));
   state.bills.forEach((bill) => {
     if (bill.recurrence !== "once") {
+      const current = dateFromInput(bill.dueDate).getTime();
+      const later = projectedAmount(bill);
       projectOccurrences(bill, today, horizon).forEach((d) => {
         const k = monthBucketKey(new Date(d.getFullYear(), d.getMonth(), 1));
-        if (scheduled[k]) scheduled[k][bill.category] = (scheduled[k][bill.category] || 0) + bill.amount;
+        // This cycle uses its real amount; later cycles use the recent average.
+        const value = d.getTime() === current ? billAmount(bill) : later;
+        if (scheduled[k]) scheduled[k][bill.category] = (scheduled[k][bill.category] || 0) + value;
       });
     } else {
       const d = dateFromInput(bill.dueDate);
@@ -421,7 +546,7 @@ function forecastMonths(count = 6) {
       if (!scheduled[k]) return;
       const isCurrent = k === out[0].key;
       if (bill.status === "unpaid" || (bill.status === "paid" && isCurrent)) {
-        scheduled[k][bill.category] = (scheduled[k][bill.category] || 0) + bill.amount;
+        scheduled[k][bill.category] = (scheduled[k][bill.category] || 0) + billAmount(bill);
       }
     }
   });
@@ -462,8 +587,8 @@ function historyMonths(count = 6) {
     const k = monthBucketKey(new Date(d.getFullYear(), d.getMonth(), 1));
     const m = byKey[k];
     if (!m) return;
-    m.byCategory[bill.category] = (m.byCategory[bill.category] || 0) + bill.amount;
-    m.total += bill.amount;
+    m.byCategory[bill.category] = (m.byCategory[bill.category] || 0) + billAmount(bill);
+    m.total += billAmount(bill);
   });
   return out;
 }
@@ -528,9 +653,9 @@ function categoryBreakdown(months = 3) {
 function recentActivity(limit = 5) {
   const items = [];
   state.bills.forEach((b) => {
-    if (b.status === "paid" && b.paidAt) items.push({ ts: b.paidAt, kind: "paid", bill: b, text: `${b.biller} paid`, sub: `${formatDisplayDate(b.paidAt)} \u2022 ${money(b.amount)}` });
+    if (b.status === "paid" && b.paidAt) items.push({ ts: b.paidAt, kind: "paid", bill: b, text: `${b.biller} paid`, sub: `${formatDisplayDate(b.paidAt)} \u2022 ${money(billAmount(b))}` });
     if (b.rescheduleNotes) items.push({ ts: b.dueDate, kind: "rescheduled", bill: b, text: `${b.biller} rescheduled`, sub: `New date: ${formatDisplayDate(b.dueDate)}` });
-    items.push({ ts: b.createdAt?.slice(0, 10) || b.dueDate, kind: "added", bill: b, text: `${b.biller} added`, sub: `${money(b.amount)} \u2022 ${relativeDue(b)}` });
+    items.push({ ts: b.createdAt?.slice(0, 10) || b.dueDate, kind: "added", bill: b, text: `${b.biller} added`, sub: `${money(billAmount(b))} \u2022 ${relativeDue(b)}` });
   });
   return items.sort((a, b) => String(b.ts).localeCompare(String(a.ts))).slice(0, limit);
 }
@@ -540,8 +665,8 @@ function insights() {
   const overdue = overdueBills();
   const soon = billsDueWithin(7);
   if (!overdue.length) out.push({ tone: "good", title: "You're on track", body: "No overdue bills \u2014 nicely cleared." });
-  else out.push({ tone: "bad", title: `${overdue.length} overdue bill${overdue.length === 1 ? "" : "s"}`, body: `${money(overdue.reduce((t, b) => t + b.amount, 0))} needs attention.` });
-  if (soon.length) out.push({ tone: "warn", title: `${soon.length} bill${soon.length === 1 ? "" : "s"} due within 7 days`, body: `${money(soon.reduce((t, b) => t + b.amount, 0))} coming up soon.` });
+  else out.push({ tone: "bad", title: `${overdue.length} overdue bill${overdue.length === 1 ? "" : "s"}`, body: `${money(sumAmt(overdue))} needs attention.` });
+  if (soon.length) out.push({ tone: "warn", title: `${soon.length} bill${soon.length === 1 ? "" : "s"} due within 7 days`, body: `${money(sumAmt(soon))} coming up soon.` });
   const breakdown = categoryBreakdown(3);
   if (breakdown.rows.length) {
     const top = breakdown.rows[0];
@@ -575,9 +700,9 @@ function render() {
 }
 
 /* ---------------- shared helpers ---------------- */
-function sumAmt(list) { return list.reduce((t, b) => t + (Number(b.amount) || 0), 0); }
+function sumAmt(list) { return list.reduce((t, b) => t + billAmount(b), 0); }
 function byDue(a, b) { return dateFromInput(a.dueDate) - dateFromInput(b.dueDate); }
-function dueTodayBills() { const t = startOfDay(new Date()); return state.bills.filter((b) => b.status === "unpaid" && dueOn(b, t)); }
+function dueTodayBills() { const t = startOfDay(new Date()); return state.bills.filter((b) => needsAction(b) && dueOn(b, t)); }
 function paidThisMonth() {
   const n = new Date();
   return state.bills.filter((b) => {
@@ -589,12 +714,12 @@ function paidThisMonth() {
 function billsThisMonthUnpaid() {
   const t = startOfDay(new Date());
   const end = new Date(t.getFullYear(), t.getMonth() + 1, 0);
-  return state.bills.filter((b) => b.status === "unpaid" && dateFromInput(b.dueDate) >= t && dateFromInput(b.dueDate) <= end).sort(byDue);
+  return state.bills.filter((b) => needsAction(b) && dateFromInput(b.dueDate) >= t && dateFromInput(b.dueDate) <= end).sort(byDue);
 }
 function billsLaterThanMonth() {
   const t = startOfDay(new Date());
   const end = new Date(t.getFullYear(), t.getMonth() + 1, 0);
-  return state.bills.filter((b) => b.status === "unpaid" && dateFromInput(b.dueDate) > end).sort(byDue);
+  return state.bills.filter((b) => needsAction(b) && dateFromInput(b.dueDate) > end).sort(byDue);
 }
 function unpaidSorted() { return state.bills.filter((b) => b.status === "unpaid").sort(byDue); }
 
@@ -638,7 +763,7 @@ function renderMonthGroups(groups, toneClass) {
   </section>`).join("");
 }
 function updateReminderBadge() {
-  const n = overdueBills().length + dueTodayBills().length;
+  const n = overdueBills().length + dueTodayBills().length + awaitingBills().length;
   const b = $("#reminderBadge");
   if (b) { b.hidden = n === 0; b.textContent = n > 9 ? "9+" : String(n); }
 }
@@ -654,6 +779,7 @@ function statusPill(bill) {
   const txt = relativeDue(bill);
   let cls = "pill-blue";
   if (st === "overdue" || st === "due-today") cls = "pill-red";
+  else if (st === "awaiting") cls = "pill-purple";
   else if (st === "paid") cls = "pill-green";
   else if (st === "due-soon") cls = (txt === "Due tomorrow") ? "pill-orange" : "pill-blue";
   return `<span class="bill-pill ${cls}">${escapeHtml(txt)}</span>`;
@@ -664,10 +790,10 @@ function billRow(bill) {
     ${billIcon(bill)}
     <span class="bill-main">
       <span class="bill-name">${escapeHtml(bill.biller)}</span>
-      <span class="bill-sub">${escapeHtml(catOf(bill).label)} \u00b7 ${escapeHtml(RECURRENCE[bill.recurrence].label)}</span>
+      <span class="bill-sub">${escapeHtml(catOf(bill).label)} \u00b7 ${escapeHtml(RECURRENCE[bill.recurrence].label)}${autoPending(bill) ? ` \u00b7 <span class="auto-tag">Auto-debit</span>` : ""}</span>
       ${statusPill(bill)}
     </span>
-    <span class="bill-right"><span class="bill-amt">${money(bill.amount)}</span>${CHEV}</span>
+    <span class="bill-right"><span class="bill-amt">${money(billAmount(bill))}</span>${CHEV}</span>
   </button>`;
 }
 
@@ -762,14 +888,34 @@ function renderForecast() {
 // or due soon (the things that actually need attention right now), soonest
 // first. "Upcoming"/far-out bills don't clutter the slider.
 function heroBills() {
+  // Automatic bills only appear here once their debit date arrives, to ask
+  // whether the money came out.
   return state.bills
-    .filter((b) => b.status === "unpaid")
-    .filter((b) => { const st = billStatus(b); return st === "overdue" || st === "due-today" || st === "due-soon"; })
+    .filter((b) => needsAction(b) || awaitingConfirmation(b))
+    .filter((b) => { const st = billStatus(b); return st === "overdue" || st === "due-today" || st === "due-soon" || st === "awaiting"; })
     .sort(byDue);
 }
 
 function heroCardHtml(bill) {
   const st = billStatus(bill);
+  if (st === "awaiting") {
+    return `<div class="hero calm" data-hero-card>
+    <div class="hero-top">
+      <span class="hero-ring">?</span>
+      <div class="hero-body">
+        <p class="hero-eyebrow">DID IT COME OUT?</p>
+        <div class="hero-biller">${escapeHtml(bill.biller)}</div>
+        <div class="hero-amount">${money(billAmount(bill))}</div>
+        <p class="hero-meta">Debit due ${escapeHtml(formatDisplayDate(bill.dueDate))}${bill.debitAccountLabel ? ` from ${escapeHtml(bill.debitAccountLabel)}` : ""}</p>
+      </div>
+      <span class="hero-chip" style="background:${catOf(bill).color}">${escapeHtml(billInitial(bill))}</span>
+    </div>
+    <div class="hero-actions">
+      <button class="btn primary" data-confirm-debit="${bill.id}" type="button">Yes, it came out</button>
+      <button class="btn outline" data-missed-debit="${bill.id}" type="button">No</button>
+    </div>
+  </div>`;
+  }
   const urgent = st === "overdue" || st === "due-today";
   const cls = urgent ? "danger" : "calm";
   const eyebrow = st === "overdue" ? "OVERDUE" : st === "due-today" ? "DUE TODAY" : "DUE SOON";
@@ -779,8 +925,8 @@ function heroCardHtml(bill) {
       <div class="hero-body">
         <p class="hero-eyebrow">${eyebrow}</p>
         <div class="hero-biller">${escapeHtml(bill.biller)}</div>
-        <div class="hero-amount">${money(bill.amount)}</div>
-        <p class="hero-meta">${escapeHtml(RECURRENCE[bill.recurrence].label)} bill \u00b7 <b>${escapeHtml(relativeDue(bill))}</b></p>
+        <div class="hero-amount">${money(billAmount(bill))}</div>
+        <p class="hero-meta">${bill.debitMissed ? "Debit didn't go through \u00b7 " : ""}${escapeHtml(RECURRENCE[bill.recurrence].label)} bill \u00b7 <b>${escapeHtml(relativeDue(bill))}</b></p>
       </div>
       <span class="hero-chip" style="background:${catOf(bill).color}">${escapeHtml(billInitial(bill))}</span>
     </div>
@@ -824,6 +970,7 @@ function renderHero() {
     if (bl) openPaidModal(bl);
   }));
   $$("[data-hero-view]", el).forEach((b) => b.addEventListener("click", () => openDetailSheet(b.dataset.heroView)));
+  bindDebitButtons(el);
 
   if (!multi) return;
 
@@ -853,13 +1000,15 @@ function renderHero() {
 function renderTiles() {
   const t = startOfDay(new Date());
   const dt = dueTodayBills();
-  const wk = state.bills.filter((b) => b.status === "unpaid" && dateFromInput(b.dueDate) > t && dateFromInput(b.dueDate) <= addDays(t, 7));
+  const wk = state.bills.filter((b) => needsAction(b) && dateFromInput(b.dueDate) > t && dateFromInput(b.dueDate) <= addDays(t, 7));
   const mo = billsThisMonthUnpaid(), pd = paidThisMonth();
+  const monthEnd = new Date(t.getFullYear(), t.getMonth() + 1, 0);
+  const autoIn = (from, to) => state.bills.filter((b) => autoPending(b) && dateFromInput(b.dueDate) >= from && dateFromInput(b.dueDate) <= to);
   const tiles = [
-    { focus: "today", label: "Due today", amt: sumAmt(dt), n: dt.length, tone: "red", ic: IC_CAL },
-    { focus: "week", label: "Due this week", amt: sumAmt(wk), n: wk.length, tone: "orange", ic: IC_CAL },
-    { focus: "month", label: "Due this month", amt: sumAmt(mo), n: mo.length, tone: "blue", ic: IC_CAL },
-    { focus: "paidmonth", label: "Paid this month", amt: sumAmt(pd), n: pd.length, tone: "green", ic: IC_CHECK }
+    { focus: "today", label: "Due today", amt: sumAmt(dt), n: dt.length, auto: autoIn(t, t), tone: "red", ic: IC_CAL },
+    { focus: "week", label: "Due this week", amt: sumAmt(wk), n: wk.length, auto: autoIn(addDays(t, 1), addDays(t, 7)), tone: "orange", ic: IC_CAL },
+    { focus: "month", label: "Due this month", amt: sumAmt(mo), n: mo.length, auto: autoIn(t, monthEnd), tone: "blue", ic: IC_CAL },
+    { focus: "paidmonth", label: "Paid this month", amt: sumAmt(pd), n: pd.length, auto: [], tone: "green", ic: IC_CHECK }
   ];
   const wrap = $("#ovStats");
   wrap.className = "tiles";
@@ -867,7 +1016,7 @@ function renderTiles() {
     <span class="tile-ic">${t.ic}</span>
     <span class="tile-label">${t.label}</span>
     <span class="tile-amt">${money(t.amt)}</span>
-    <span class="tile-n">${t.n} bill${t.n === 1 ? "" : "s"}</span>
+    <span class="tile-n">${t.n} to pay${t.auto.length ? ` \u00b7 +${money0(sumAmt(t.auto))} auto` : ""}</span>
   </button>`).join("");
   $$("[data-focus]", wrap).forEach((b) => b.addEventListener("click", () => {
     state.billsFocus = b.dataset.focus;
@@ -878,14 +1027,41 @@ function renderTiles() {
 function renderOvUpcoming() {
   const el = $("#ovUpcoming");
   el.className = "panel";
-  const unpaid = unpaidSorted();
-  const top = unpaid.slice(0, 3);
-  const body = top.length ? top.map(billRow).join("") : `<div class="empty-inline">No unpaid bills. You're all cleared.</div>`;
-  el.innerHTML = `<div class="panel-head"><h2>Upcoming bills</h2><button class="link" data-go="calendar" type="button">See calendar</button></div>
+  const toPay = state.bills.filter(needsAction).sort(byDue);
+  const auto = autoUpcomingBills();
+  const noMethod = needsMethodBills();
+  const body = toPay.length ? toPay.slice(0, 3).map(billRow).join("") : `<div class="empty-inline">Nothing you need to pay right now.</div>`;
+  el.innerHTML = `${noMethod.length ? `<button class="method-banner" data-focus="nomethod" type="button">${noMethod.length} bill${noMethod.length === 1 ? " doesn't" : "s don't"} say how ${noMethod.length === 1 ? "it's" : "they're"} paid yet \u2014 review</button>` : ""}
+    <div class="panel-head"><h2>You need to pay</h2><button class="link" data-go="calendar" type="button">See calendar</button></div>
     <div class="list">${body}</div>
-    ${unpaid.length > 3 ? `<div class="list-foot"><button class="link" data-go="bills" type="button">See all upcoming bills (${unpaid.length})</button></div>` : ""}`;
+    ${toPay.length > 3 ? `<div class="list-foot"><button class="link" data-go="bills" type="button">See all bills to pay (${toPay.length})</button></div>` : ""}
+    ${auto.length ? `<div class="panel-head auto-head"><h2>Debits automatically</h2><span class="muted">${money(sumAmt(auto))}</span></div>
+    <div class="list">${auto.slice(0, 3).map(billRow).join("")}</div>
+    ${auto.length > 3 ? `<div class="list-foot"><button class="link" data-focus="auto" type="button">See all automatic debits (${auto.length})</button></div>` : ""}` : ""}`;
   bindRows(el);
   $$("[data-go]", el).forEach((b) => b.addEventListener("click", () => { state.billsFocus = null; showView(b.dataset.go); }));
+  $$("[data-focus]", el).forEach((b) => b.addEventListener("click", () => { state.billsFocus = b.dataset.focus; showView("bills"); }));
+}
+
+// "Yes, it came out" / "No" on an automatic bill whose debit date has arrived.
+function bindDebitButtons(root) {
+  $$("[data-confirm-debit]", root).forEach((b) => b.addEventListener("click", () => confirmDebit(b.dataset.confirmDebit, true)));
+  $$("[data-missed-debit]", root).forEach((b) => b.addEventListener("click", () => confirmDebit(b.dataset.missedDebit, false)));
+}
+
+function confirmDebit(billId, cameOut) {
+  const bill = state.bills.find((b) => b.id === billId);
+  if (!bill) return;
+  closeDetailSheet();
+  if (cameOut) {
+    applyPaid(bill, bill.dueDate, "Automatic debit confirmed", billAmount(bill));
+    return;
+  }
+  // It didn't come out: the bill now needs paying by hand.
+  bill.debitMissed = true;
+  markBillDirty(bill);
+  render();
+  scheduleSync();
 }
 
 function renderMonthOverview() {
@@ -910,7 +1086,7 @@ function renderMonthOverview() {
     <div class="month-remain">
       <div class="rl">Remaining</div>
       <div class="rv">${money(sumAmt(remain))}</div>
-      <div class="rn">${remain.length} bill${remain.length === 1 ? "" : "s"} left</div>
+      <div class="rn">${remain.length} to pay${(() => { const a = state.bills.filter((b) => autoPending(b) && monthKeyFromInput(b.dueDate) === monthKeyFromInput(formatDatePartsFromDate(new Date()))); return a.length ? ` \u00b7 +${money0(sumAmt(a))} auto` : ""; })()}</div>
     </div>
   </div>`;
 }
@@ -940,7 +1116,9 @@ function renderQuickActions() {
 function focusCollection(key) {
   const t = startOfDay(new Date());
   if (key === "today") return { title: "Due today", bills: dueTodayBills().slice().sort(byDue) };
-  if (key === "week") return { title: "Due this week", bills: state.bills.filter((b) => b.status === "unpaid" && dateFromInput(b.dueDate) > t && dateFromInput(b.dueDate) <= addDays(t, 7)).sort(byDue) };
+  if (key === "week") return { title: "Due this week", bills: state.bills.filter((b) => needsAction(b) && dateFromInput(b.dueDate) > t && dateFromInput(b.dueDate) <= addDays(t, 7)).sort(byDue) };
+  if (key === "auto") return { title: "Debits automatically", bills: [...awaitingBills(), ...autoUpcomingBills()] };
+  if (key === "nomethod") return { title: "Choose how these are paid", bills: needsMethodBills() };
   if (key === "month") return { title: "Due this month", bills: billsThisMonthUnpaid() };
   if (key === "paidmonth") return { title: "Paid this month", bills: paidThisMonth().slice().sort((a, b) => String(b.paidAt || "").localeCompare(String(a.paidAt || ""))) };
   return null;
@@ -989,16 +1167,18 @@ function renderBills() {
   } else {
     const t = startOfDay(new Date());
     const today = dueTodayBills();
-    const week = state.bills.filter((b) => b.status === "unpaid" && dateFromInput(b.dueDate) > t && dateFromInput(b.dueDate) <= addDays(t, 7)).sort(byDue);
+    const week = state.bills.filter((b) => needsAction(b) && dateFromInput(b.dueDate) > t && dateFromInput(b.dueDate) <= addDays(t, 7)).sort(byDue);
     const monthEnd = new Date(t.getFullYear(), t.getMonth() + 1, 0);
-    const month = state.bills.filter((b) => b.status === "unpaid" && dateFromInput(b.dueDate) > addDays(t, 7) && dateFromInput(b.dueDate) <= monthEnd).sort(byDue);
+    const month = state.bills.filter((b) => needsAction(b) && dateFromInput(b.dueDate) > addDays(t, 7) && dateFromInput(b.dueDate) <= monthEnd).sort(byDue);
     const later = billsLaterThanMonth();
     let html = "";
+    html += renderGroup("awaiting", "Did these come out?", awaitingBills(), "gh-purple");
     html += renderGroup("overdue", "Overdue", overdue, "gh-red");
     html += renderGroup("today", "Due today", today, "gh-red");
     html += renderGroup("week", "Due this week", week, "gh-orange");
     html += renderGroup("month", "Due this month", month, "gh-blue");
     html += renderGroup("later", "Upcoming (later)", later, "gh-gray");
+    html += renderGroup("auto", "Debits automatically", autoUpcomingBills(), "gh-gray");
     wrap.innerHTML = html || `<div class="empty-state"><h3>No bills yet</h3><p>Add a statement or bill and Cleared will track it.</p><button class="btn primary" id="emptyAdd" type="button">Add a bill</button></div>`;
     bindGroups(wrap);
   }
@@ -1358,6 +1538,8 @@ function setupBillSheet() {
   $("#billForm")?.addEventListener("submit", saveBillFromForm);
   $("#clearFormButton")?.addEventListener("click", () => { resetBillForm(); });
   $("#aiExtractButton")?.addEventListener("click", extractWithAi);
+  fillPaymentMethodSelect();
+  $("#paymentMethodInput")?.addEventListener("change", updatePayFields);
 
   const drop = $("#dropZone");
   const input = $("#pdfInput");
@@ -1403,13 +1585,49 @@ function openBillSheet(billId) {
       $("#recurrenceInput").value = bill.recurrence;
       $("#referenceInput").value = bill.reference;
       $("#notesInput").value = bill.notes;
+      $("#paymentMethodInput").value = bill.paymentMethod;
+      $("#billerCodeInput").value = bill.billerCode;
+      $("#debitLabelInput").value = bill.debitAccountLabel;
+      $("#payUrlInput").value = bill.payUrl;
+      $("#amountDueNowInput").value = optionalAmount(bill.amountDueNow) ?? "";
+      fillPaidBySelect(bill.paidBy);
     }
   } else {
     $("#billSheetTitle").textContent = "Add bill";
     $("#dueDateInput").value = formatDatePartsFromDate(new Date());
   }
+  updatePayFields();
   $("#billSheet").classList.add("open");
   $("#billSheet").setAttribute("aria-hidden", "false");
+}
+
+function fillPaymentMethodSelect() {
+  const sel = $("#paymentMethodInput");
+  if (!sel || sel.options.length) return;
+  sel.innerHTML = Object.entries(PAYMENT_METHODS)
+    .map(([id, m]) => `<option value="${id}">${escapeHtml(m.label)}${m.auto ? " (automatic)" : ""}</option>`).join("");
+  sel.value = "unknown";
+}
+
+// "Paid by" only makes sense in a shared household.
+function fillPaidBySelect(value = "") {
+  const sel = $("#paidByInput");
+  if (!sel) return;
+  const members = state.household?.members || [];
+  const row = sel.closest("label");
+  if (row) row.hidden = members.length < 2;
+  const opts = [["", "Not set"], ...members.map((m) => [m.userId, m.userId === state.auth?.userId ? (firstName() || "You") : (String(m.email || "").split("@")[0] || "Partner")]), ["either", "Either"]];
+  sel.innerHTML = opts.map(([v, l]) => `<option value="${escapeHtml(v)}">${escapeHtml(l)}</option>`).join("");
+  sel.value = opts.some(([v]) => v === value) ? value : "";
+}
+
+// Shows the BPAY biller code field for BPAY bills, and the account field for automatic ones.
+function updatePayFields() {
+  const method = $("#paymentMethodInput")?.value || "unknown";
+  const bpay = $("[data-pay-field='bpay']");
+  const auto = $("[data-pay-field='auto']");
+  if (bpay) bpay.hidden = !(method === "bpay" || $("#billerCodeInput")?.value);
+  if (auto) auto.hidden = !(PAYMENT_METHODS[method]?.auto || $("#debitLabelInput")?.value);
 }
 
 function closeBillSheet() {
@@ -1421,6 +1639,10 @@ function resetBillForm() {
   $("#billForm").reset();
   if ($("#categoryInput")) fillCategorySelect($("#categoryInput"), "other");
   $("#recurrenceInput").value = "once";
+  fillPaymentMethodSelect();
+  if ($("#paymentMethodInput")) $("#paymentMethodInput").value = "unknown";
+  fillPaidBySelect("");
+  updatePayFields();
   $("#extractStatus").textContent = "Upload a statement or bill PDF and Cleared's AI will pull out the amount, due date, biller and reference.";
   $("#extractPreview").textContent = "";
   $("#confidenceBadge").textContent = "Waiting";
@@ -1434,6 +1656,20 @@ async function saveBillFromForm(event) {
   const dueDate = $("#dueDateInput").value;
   // $0 is a valid amount (e.g. a statement already covered by credit).
   if (!$("#billerInput").value.trim() || amountText === "" || !Number.isFinite(amount) || amount < 0 || !dueDate) return;
+  const typedUrl = $("#payUrlInput").value.trim();
+  if (typedUrl && !cleanPayUrl(typedUrl)) {
+    $("#extractStatus").textContent = "The payment page link must be a full web address starting with https://";
+    $("#payUrlInput").focus();
+    return;
+  }
+  const payment = {
+    paymentMethod: PAYMENT_METHODS[$("#paymentMethodInput").value] ? $("#paymentMethodInput").value : "unknown",
+    billerCode: cleanBillerCode($("#billerCodeInput").value),
+    debitAccountLabel: maskAccountLabel($("#debitLabelInput").value),
+    payUrl: cleanPayUrl(typedUrl),
+    paidBy: $("#paidByInput").value || "",
+    amountDueNow: optionalAmount($("#amountDueNowInput").value)
+  };
 
   let changed = null;
   if (state.editingBillId) {
@@ -1446,8 +1682,11 @@ async function saveBillFromForm(event) {
         recurrence: $("#recurrenceInput").value,
         anchorDay: normalizeAnchorDay(null, dueDate),
         reference: $("#referenceInput").value.trim(),
-        notes: $("#notesInput").value.trim()
+        notes: $("#notesInput").value.trim(),
+        ...payment
       });
+      // A new payment method means any earlier "didn't come out" no longer applies.
+      if (!isAutomatic(bill)) bill.debitMissed = false;
       changed = bill;
     }
   } else {
@@ -1458,7 +1697,8 @@ async function saveBillFromForm(event) {
       recurrence: $("#recurrenceInput").value,
       reference: $("#referenceInput").value.trim(),
       notes: $("#notesInput").value.trim(),
-      fileName: state.currentPdfFile?.name || ""
+      fileName: state.currentPdfFile?.name || "",
+      ...payment
     });
     state.bills.push(changed);
   }
@@ -1523,6 +1763,10 @@ async function extractWithAi() {
       : findBillerSmart(`${result.biller || ""} ${result.notes || ""}`).category || inferCategory(`${result.biller || ""} ${result.notes || ""}`);
     if (aiCat && $("#categoryInput")) fillCategorySelect($("#categoryInput"), aiCat);
     if (result.notes) $("#notesInput").value = result.notes;
+    if (result.paymentMethod && result.paymentMethod !== "unknown" && PAYMENT_METHODS[result.paymentMethod]) $("#paymentMethodInput").value = result.paymentMethod;
+    setExtractedField($("#billerCodeInput"), cleanBillerCode(result.billerCode), true);
+    setExtractedField($("#payUrlInput"), cleanPayUrl(result.payUrl), true);
+    updatePayFields();
 
     const confidence = Math.max(0, Math.min(1, Number(result.confidence || 0)));
     $("#extractStatus").textContent = confidence >= 0.75
@@ -1559,23 +1803,55 @@ function openDetailSheet(billId) {
   const meta = STATUS_META[st];
   const body = $("#detailBody");
   const historyRows = [];
-  if (bill.status === "paid" && bill.paidAt) historyRows.push(`<div class="dt-hist"><span>${formatDisplayDate(bill.paidAt)}</span><span class="paid-tag">Paid \u2713</span><strong>${money(bill.amount)}</strong></div>`);
+  if (bill.status === "paid" && bill.paidAt) historyRows.push(`<div class="dt-hist"><span>${formatDisplayDate(bill.paidAt)}</span><span class="paid-tag">Paid \u2713</span><strong>${money(billAmount(bill))}</strong></div>`);
+  const method = PAYMENT_METHODS[bill.paymentMethod] || PAYMENT_METHODS.unknown;
+  const suggestion = bill.status === "unpaid" ? suggestPaymentMethod(bill) : null;
+  const dueNow = optionalAmount(bill.amountDueNow);
+  const copyRow = (label, value) => `<div class="pay-row"><span class="muted">${label}</span><strong>${escapeHtml(value)}</strong><button class="btn ghost sm" data-copy="${escapeHtml(value)}" type="button">Copy</button></div>`;
+  let payHost = "";
+  try { payHost = bill.payUrl ? new URL(bill.payUrl).hostname : ""; } catch { payHost = ""; }
+  const payBox = `<div class="pay-box">
+      <h4>How it's paid</h4>
+      <div class="pay-row"><span class="muted">Method</span><strong>${escapeHtml(method.label)}</strong></div>
+      ${autoPending(bill) ? `<p class="pay-note">Debits automatically on ${escapeHtml(formatDisplayDate(bill.dueDate))}${bill.debitAccountLabel ? ` from ${escapeHtml(bill.debitAccountLabel)}` : ""}.</p>` : ""}
+      ${!autoPending(bill) && bill.debitAccountLabel ? `<div class="pay-row"><span class="muted">Account</span><strong>${escapeHtml(bill.debitAccountLabel)}</strong></div>` : ""}
+      ${bill.billerCode ? copyRow("Biller code", bill.billerCode) : ""}
+      ${bill.reference ? copyRow(bill.billerCode ? "Reference (CRN)" : "Reference", bill.reference) : ""}
+      ${bill.paidBy && paidByLabel(bill.paidBy) ? `<div class="pay-row"><span class="muted">Paid by</span><strong>${escapeHtml(paidByLabel(bill.paidBy))}</strong></div>` : ""}
+      ${bill.payUrl && payHost ? `<a class="btn ghost sm pay-link" href="${escapeHtml(bill.payUrl)}" target="_blank" rel="noopener noreferrer">Open payment page \u00b7 ${escapeHtml(payHost)}</a>` : ""}
+      ${bill.status === "unpaid" ? `<form class="due-now-form" id="dtDueNowForm">
+        <label>Amount due now<input id="dtDueNowInput" type="number" min="0" step="0.01" value="${dueNow ?? ""}" placeholder="${escapeHtml(String(bill.amount))}"></label>
+        <button class="btn ghost sm" type="submit">Save</button>
+        <p class="pay-note">If the biller now asks for a different amount (e.g. after a credit), enter it here. Leave blank to use the bill's ${money(bill.amount)}.</p>
+      </form>` : ""}
+    </div>`;
   if (bill.rescheduleNotes) historyRows.push(`<div class="dt-hist"><span>Rescheduled</span><span class="muted">${escapeHtml(bill.rescheduleNotes)}</span><strong></strong></div>`);
   body.innerHTML = `
     <div class="dt-hero">
       <span class="dt-icon" style="background:${cat.color};">${cat.glyph}</span>
       <h2>${escapeHtml(bill.biller)}</h2>
-      <p class="dt-amount">${money(bill.amount)}</p>
+      <p class="dt-amount">${money(billAmount(bill))}</p>
+      ${bill.status === "unpaid" && dueNow !== null && dueNow !== Number(bill.amount) ? `<p class="dt-sub">Due now \u00b7 bill was ${money(bill.amount)}</p>` : ""}
+      ${bill.status === "paid" && optionalAmount(bill.amountPaid) !== null && optionalAmount(bill.amountPaid) !== Number(bill.amount) ? `<p class="dt-sub">Paid \u00b7 bill was ${money(bill.amount)}</p>` : ""}
       <span class="dt-status" style="color:${meta.color};background:${meta.color}1a">${escapeHtml(relativeDue(bill))}</span>
     </div>
+    ${awaitingConfirmation(bill) ? `<div class="confirm-box">
+      <p><strong>Did ${money(billAmount(bill))} come out on ${escapeHtml(formatDisplayDate(bill.dueDate))}?</strong></p>
+      <div class="confirm-actions"><button class="btn primary sm" data-confirm-debit="${bill.id}" type="button">Yes, it came out</button><button class="btn ghost sm" data-missed-debit="${bill.id}" type="button">No</button></div>
+    </div>` : ""}
+    ${bill.status === "unpaid" && bill.debitMissed ? `<div class="warn-box">The automatic debit didn't go through, so this one needs paying by hand.</div>` : ""}
+    ${suggestion ? `<div class="suggest-box">
+      <p>The notes suggest this bill is paid by <strong>${escapeHtml(PAYMENT_METHODS[suggestion].label)}</strong>.</p>
+      <div class="confirm-actions"><button class="btn primary sm" id="dtAcceptMethod" type="button">Set to ${escapeHtml(PAYMENT_METHODS[suggestion].label)}</button><button class="btn ghost sm" id="dtChooseMethod" type="button">Choose another</button></div>
+    </div>` : ""}
     <div class="dt-grid">
       <div><span class="muted">Category</span><strong>${cat.label}</strong></div>
       <div><span class="muted">Due date</span><strong>${formatDisplayDate(bill.dueDate)}</strong></div>
       <div><span class="muted">Repeats</span><strong>${RECURRENCE[bill.recurrence].label}</strong></div>
       <div><span class="muted">Reminder</span><strong>${state.settings.reminderLeadDays === 0 ? "On due date" : state.settings.reminderLeadDays + " day(s) before"}</strong></div>
-      ${bill.reference ? `<div class="dt-wide"><span class="muted">Reference</span><strong>${escapeHtml(bill.reference)}</strong></div>` : ""}
       ${bill.notes ? `<div class="dt-wide"><span class="muted">Notes</span><strong>${escapeHtml(bill.notes)}</strong></div>` : ""}
     </div>
+    ${payBox}
     <div class="dt-actions">
       ${bill.status === "unpaid" && bill.hasDocument
         ? `<button class="btn ghost" id="dtViewDocument" type="button">View scanned document</button>`
@@ -1591,7 +1867,20 @@ function openDetailSheet(billId) {
   $("#dtViewDocument")?.addEventListener("click", () => openDocumentViewer(bill));
   $("#dtMarkPaid")?.addEventListener("click", () => { closeDetailSheet(); openPaidModal(bill); });
   $("#dtReschedule")?.addEventListener("click", () => { closeDetailSheet(); openRescheduleModal(bill); });
-  $("#dtMarkUnpaid")?.addEventListener("click", () => { bill.status = "unpaid"; bill.paidAt = ""; markBillDirty(bill); closeDetailSheet(); render(); scheduleSync(); });
+  $("#dtMarkUnpaid")?.addEventListener("click", () => { bill.status = "unpaid"; bill.paidAt = ""; bill.amountPaid = null; markBillDirty(bill); closeDetailSheet(); render(); scheduleSync(); });
+  bindDebitButtons(body);
+  $("#dtAcceptMethod")?.addEventListener("click", () => { bill.paymentMethod = suggestion; markBillDirty(bill); render(); scheduleSync(); openDetailSheet(bill.id); });
+  $("#dtChooseMethod")?.addEventListener("click", () => { closeDetailSheet(); openBillSheet(bill.id); $("#paymentMethodInput")?.focus(); });
+  $("#dtDueNowForm")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    bill.amountDueNow = optionalAmount($("#dtDueNowInput").value);
+    markBillDirty(bill); render(); scheduleSync(); openDetailSheet(bill.id);
+  });
+  $$("[data-copy]", body).forEach((b) => b.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Copied"; }
+    catch { b.textContent = "Copy failed"; }
+    setTimeout(() => { b.textContent = "Copy"; }, 1500);
+  }));
   $("#dtEdit")?.addEventListener("click", () => { closeDetailSheet(); openBillSheet(bill.id); });
   $("#dtDelete")?.addEventListener("click", () => {
     closeDetailSheet();
@@ -1803,7 +2092,8 @@ function openPaidModal(bill) {
   state.paidBillId = bill.id;
   $("#paidDateInput").value = formatDatePartsFromDate(new Date());
   $("#paymentNotesInput").value = "";
-  $("#paidStatus").textContent = `Confirm the date you paid ${bill.biller}.`;
+  $("#amountPaidInput").value = String(billAmount(bill));
+  $("#paidStatus").textContent = `Confirm the date and amount you paid ${bill.biller}.`;
   $("#paidModal").hidden = false;
 }
 function closePaidModal() { $("#paidModal").hidden = true; state.paidBillId = null; }
@@ -1845,14 +2135,16 @@ function closeDocumentViewer() {
 function savePaidBill() {
   const bill = state.bills.find((b) => b.id === state.paidBillId);
   if (!bill) return;
-  applyPaid(bill, $("#paidDateInput").value, $("#paymentNotesInput").value.trim());
+  applyPaid(bill, $("#paidDateInput").value, $("#paymentNotesInput").value.trim(), $("#amountPaidInput").value);
   closePaidModal();
 }
 
-function applyPaid(bill, paidDate, notes) {
+function applyPaid(bill, paidDate, notes, amountPaid) {
+  const paidAmount = optionalAmount(amountPaid) ?? billAmount(bill);
   bill.status = "paid";
   bill.paidAt = paidDate || formatDatePartsFromDate(new Date());
   bill.paymentNotes = notes || "";
+  bill.amountPaid = paidAmount;
   // The scan is only needed while the bill is unpaid — remove it now so we
   // don't keep hold of financial documents longer than necessary.
   if (bill.hasDocument) {
@@ -1865,10 +2157,14 @@ function applyPaid(bill, paidDate, notes) {
   if (bill.recurrence !== "once") {
     const anchorDay = normalizeAnchorDay(bill.anchorDay, bill.dueDate);
     const next = advance(dateFromInput(bill.dueDate), RECURRENCE[bill.recurrence], anchorDay);
+    // Payment details carry forward; the amount due now and amount paid
+    // belong to this cycle only, so the next one starts without them.
     const spawned = normalizeBill({
       biller: bill.biller, amount: bill.amount, dueDate: formatDatePartsFromDate(next),
       category: bill.category, recurrence: bill.recurrence, anchorDay,
-      seriesId: bill.seriesId, reference: bill.reference, notes: bill.notes
+      seriesId: bill.seriesId, reference: bill.reference, notes: bill.notes,
+      paymentMethod: bill.paymentMethod, billerCode: bill.billerCode,
+      debitAccountLabel: bill.debitAccountLabel, payUrl: bill.payUrl, paidBy: bill.paidBy
     });
     state.bills.push(spawned);
     bill.recurrence = "once";

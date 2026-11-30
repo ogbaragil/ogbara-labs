@@ -112,3 +112,15 @@ Deleting a bill removes its row and writes a deletion record (`bill_deletions`) 
 "Stop this bill" on a recurring bill deletes its current and upcoming occurrences, matched by series id only; paid records stay in the history and can be deleted one at a time.
 
 Signing out removes this account's bills, queues and settings from the device; unsynced changes are pushed first, and the app asks before discarding any it can't push. If someone else signs in on the same device, anything left from the previous account is cleared first.
+
+## How bills get paid
+
+Each bill records how it's paid: Direct debit, PayTo or Card auto-charge (automatic), BPAY, Card or online, Bank transfer, Other, or Unknown. It can also hold a BPAY biller code and reference, a debit account label (nickname plus last 4 digits only — longer numbers are shortened in the app, in `bills.js` and by a database check), an `https://` payment page link, who pays it (households only), and an optional amount due now.
+
+- Totals use the amount due now when one is entered, otherwise the bill's amount; paid bills use the amount actually paid.
+- The Overview splits "You need to pay" from "Debits automatically". Automatic bills still count in the forecast.
+- On an automatic bill's debit date the app asks "Did $X come out?". Yes marks it paid; No turns it into a bill to pay by hand.
+- Payment details carry forward to the next occurrence; the amount due now and amount paid don't.
+- Later forecast months for a recurring bill use the average of its last 3 statement amounts.
+- Bills with an unknown method get a suggestion from words in their notes (e.g. "Direct debit"), which the user confirms; nothing is set silently.
+- Reminder emails for automatic bills are a heads-up ("will be debited automatically"), and BPAY reminders include the biller code.

@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=cleared-14">
+    <link rel="stylesheet" href="styles.css?v=cleared-15">
   </head>
   <body>
     <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -270,8 +270,15 @@
                 <option value="yearly">Yearly</option>
               </select>
             </label>
-            <label>Reference<input id="referenceInput" type="text" placeholder="Account or invoice number"></label>
+            <label>Reference / CRN<input id="referenceInput" type="text" placeholder="BPAY reference or account number"></label>
+            <label>How it's paid<select id="paymentMethodInput"></select></label>
+            <label data-pay-field="bpay">BPAY biller code<input id="billerCodeInput" type="text" inputmode="numeric" maxlength="10" placeholder="123456"></label>
+            <label data-pay-field="auto">Debited from<input id="debitLabelInput" type="text" maxlength="40" placeholder="CBA Everyday ••4417" autocomplete="off"></label>
+            <label>Amount due now <span class="muted">(optional)</span><input id="amountDueNowInput" type="number" min="0" step="0.01" placeholder="If it differs from the bill"></label>
+            <label>Payment page link<input id="payUrlInput" type="url" placeholder="https://" autocomplete="off"></label>
+            <label hidden>Paid by<select id="paidByInput"></select></label>
           </div>
+          <p class="pay-note">Only the last 4 digits of an account are kept — a longer number is shortened automatically.</p>
           <label>Notes<textarea id="notesInput" rows="2" placeholder="BPAY, payment link, or anything useful"></textarea></label>
           <div class="sheet-actions">
             <button class="btn ghost" id="clearFormButton" type="button">Clear</button>
@@ -299,6 +306,7 @@
         <div class="modal-head"><h2>Mark as paid</h2><button class="icon-btn" id="closePaidButton" type="button" aria-label="Close">✕</button></div>
         <p class="muted" id="paidStatus">Add the payment date and any notes.</p>
         <label>Date paid<input id="paidDateInput" type="date" required></label>
+        <label>Amount paid<input id="amountPaidInput" type="number" min="0" step="0.01" required></label>
         <label>Payment notes<textarea id="paymentNotesInput" rows="2" placeholder="Receipt number or method"></textarea></label>
         <div class="sheet-actions"><button class="btn ghost" id="cancelPaidButton" type="button">Cancel</button><button class="btn primary" type="submit">Save as paid</button></div>
       </form>
@@ -375,6 +383,6 @@
       </div>
     </div>
 
-    <script src="app.js?v=cleared-20" defer></script>
+    <script src="app.js?v=cleared-21" defer></script>
   </body>
 </html>
