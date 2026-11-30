@@ -4,6 +4,35 @@ Cleared is a local-first PWA that scans statements, tracks due dates and amounts
 
 > The product is named **Cleared**. The folder, Cloudflare Pages project, and worker keep the `billminder` name (and `billminder.ogbara.com.au` subdomain) so the existing deployment is preserved. Rename the Pages project and subdomain to `cleared` later if you want the URL to match.
 
+## Project layout
+
+- `index.html`, `styles.css`, `manifest.webmanifest`, `sw.js`, `icons/` — the app shell.
+- `js/` — the app script, split into plain scripts that share one global scope and load in the order `index.html` lists them (`errors.js` first, `main.js` last). No build step.
+- `functions/api/` — Cloudflare Pages Functions (the app's API).
+- `worker/` — the reminder Worker (`reminder-worker.js`) and the Web Push helper it shares with `functions/api/push.js` (`webpush.js`).
+- `supabase/schema.sql` — the full current database schema (safe to re-run); `supabase/migrations/` — each change in the order it was applied to the live project.
+- `scripts/` — one-off maintenance scripts (e.g. moving stored scans to fixed paths).
+- `tests/` — automated tests (not part of the app; see "Tests").
+- `CHANGELOG.md` — what changed in each phase.
+
+## Tests
+
+```sh
+cd tests
+npm install
+npm test
+```
+
+Runs every `tests/*.test.mjs` suite: the server functions and the reminder Worker against a simulated Supabase / Resend / push service, and the app itself in a simulated browser (jsdom) across several devices and a two-person household. GitHub Actions runs the same on every push that touches `billminder/` (`.github/workflows/billminder-tests.yml` at the repo root).
+
+## Error reports
+
+When someone is signed in, unexpected errors in the app are sent to `functions/api/client-errors.js` (at most 5 per page load, without bill data or query strings) and kept for 30 days. To read them, run in the Supabase SQL editor:
+
+```sql
+select created_at, message, path, app_version from client_errors order by created_at desc limit 50;
+```
+
 ## Run locally
 
 ```sh
@@ -34,7 +63,7 @@ http://127.0.0.1:4173/
 
 ## Supabase
 
-Run `supabase/schema.sql` in a Supabase project SQL editor. Re-run it after this update so the new `category`, `recurrence`, and `anchor_day` columns (plus `user_settings`, payment note fields, `user_id`, `client_bill_id`, indexes, and authenticated policies) are created. The statements are idempotent, so re-running is safe.
+For a new project, run `supabase/schema.sql` in the Supabase SQL editor; it creates everything and is safe to re-run. The live project was brought up to date step by step; `supabase/migrations/` records those steps in order.
 
 There is no anonymous sync: bills, documents and AI extraction all require a signed-in Supabase session, and no RLS policy is granted to the `anon` role. Users sync through Supabase Auth and `user_id` (or their household). The `sync_secret` column is no longer written.
 
@@ -73,15 +102,9 @@ Create a separate Worker using `wrangler.reminders.toml`, then add these Worker 
 - `RESEND_API_KEY`
 - `RESEND_FROM_EMAIL`
 
-Also required for manual runs of `/run-reminders` (the endpoint returns 503 without it; the cron run is unaffected):
+Optional: `RESEND_ALLOWED_TO` (test safety: only that address receives email), `APP_URL` (defaults to `https://cleared.ogbara.com.au`), `REMINDER_DRY_RUN` (see "Reminders"). `REMINDER_CRON_SECRET` is deliberately not set, so manual runs of `/run-reminders` are off (HTTP 503).
 
-- `REMINDER_CRON_SECRET`
-
-Optional Worker secret:
-
-- `RESEND_ALLOWED_TO`
-
-The Worker (`billminder-ogbaralabs`) runs daily on the cron `0 22 * * *`: 22:00 UTC, which is 9:00am Sydney time during daylight saving and 8:00am in winter. Deploy it with `npx wrangler deploy -c wrangler.reminders.toml`; the file keeps the dashboard's plain variables (`keep_vars = true`). It checks each user's saved timezone and reminder lead time, sends due reminder emails, and marks each bill as reminded so duplicate emails are avoided.
+The Worker (`billminder-ogbaralabs`) has two schedules: `0 22 * * *` — 22:00 UTC, 9:00am Sydney in daylight saving, 8:00am in winter — sends the reminder digests, then runs housekeeping; `*/15 * * * *` sends queued household invite emails. Deploy it with `npx wrangler deploy -c wrangler.reminders.toml`; the file keeps the dashboard's plain variables (`keep_vars = true`) and has Workers Logs switched on.
 
 ## Extraction note
 
