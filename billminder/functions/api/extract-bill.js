@@ -1,6 +1,7 @@
 const DEFAULT_MODEL = "gpt-4.1-mini";
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const DAILY_SCAN_LIMIT = 50;
+const PAYMENT_METHODS = new Set(["direct_debit", "payto", "card_auto", "bpay", "card_online", "bank_transfer", "other", "unknown"]);
 const USAGE_TIMEZONE = "Australia/Melbourne";
 const DEFAULT_SUPABASE_URL = "https://qfjudxzxyvqraogwskwc.supabase.co";
 
@@ -50,6 +51,19 @@ const BILL_SCHEMA = {
       type: "string",
       description: "Short useful context only, such as billing period, direct-debit status, or ambiguity."
     },
+    payment_method: {
+      type: "string",
+      enum: ["direct_debit", "payto", "card_auto", "bpay", "card_online", "bank_transfer", "other", "unknown"],
+      description: "How THIS bill will be paid. direct_debit / payto / card_auto only when the bill says the amount will be debited or charged automatically. bpay when BPAY is the main way to pay. unknown when the bill doesn't say."
+    },
+    biller_code: {
+      type: "string",
+      description: "The BPAY biller code (digits only), or an empty string when not printed."
+    },
+    pay_url: {
+      type: "string",
+      description: "A https:// payment or account web address printed on the bill, exactly as printed. Empty string when none is printed. Never guess one."
+    },
     confidence: {
       type: "number",
       description: "Overall extraction confidence from 0 to 1."
@@ -63,6 +77,9 @@ const BILL_SCHEMA = {
     "reference",
     "category",
     "notes",
+    "payment_method",
+    "biller_code",
+    "pay_url",
     "confidence"
   ],
   additionalProperties: false
@@ -148,7 +165,10 @@ Rules:
 - For reference, prefer a BPAY reference or payment reference. Otherwise use customer reference, account number, or invoice number.
 - If the bill is already fully paid or has a zero balance, amount_due may be 0 and explain that briefly in notes.
 - Do not invent missing values. Use empty strings where the schema allows them.
-- Keep notes short and factual.`;
+- Keep notes short and factual.
+- payment_method: if the bill says the amount will be direct debited, debited by PayTo, or charged to a card automatically, use direct_debit, payto or card_auto. If BPAY is the payment option shown, use bpay. Otherwise unknown.
+- biller_code: the BPAY biller code only (the reference/CRN goes in reference).
+- pay_url: only a web address actually printed on the bill for paying or viewing the account. Never construct or guess one.`;
 
   const response = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
@@ -201,6 +221,9 @@ Rules:
     reference: stringValue(parsed.reference),
     category: stringValue(parsed.category) || "other",
     notes: stringValue(parsed.notes),
+    paymentMethod: PAYMENT_METHODS.has(parsed.payment_method) ? parsed.payment_method : "unknown",
+    billerCode: String(parsed.biller_code || "").replace(/\D/g, "").slice(0, 10),
+    payUrl: /^https:\/\//i.test(String(parsed.pay_url || "").trim()) ? String(parsed.pay_url).trim().slice(0, 500) : "",
     confidence: clamp(numberValue(parsed.confidence), 0, 1)
   });
 }

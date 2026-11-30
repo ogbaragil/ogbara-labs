@@ -380,8 +380,26 @@ function toSupabaseRow(bill, appInstanceId, userId, householdId) {
     payment_notes: bill.paymentNotes || null,
     reschedule_notes: bill.rescheduleNotes || null,
     reminded_for: bill.remindedFor || [],
+    ...paymentColumns(bill),
     created_at: bill.createdAt,
     updated_at: new Date().toISOString()
+  };
+}
+
+// Only clients that know about payment details send them (paymentMethod is
+// always present from Phase 2 on). Older cached clients don't, and then the
+// columns are left out entirely so their upserts can't wipe saved details.
+function paymentColumns(bill) {
+  if (!Object.prototype.hasOwnProperty.call(bill, "paymentMethod")) return {};
+  return {
+    payment_method: PAYMENT_METHODS.has(bill.paymentMethod) ? bill.paymentMethod : "unknown",
+    biller_code: cleanBillerCode(bill.billerCode),
+    debit_account_label: maskAccountLabel(bill.debitAccountLabel),
+    pay_url: cleanPayUrl(bill.payUrl),
+    paid_by: cleanPaidBy(bill.paidBy),
+    amount_due_now: cleanAmount(bill.amountDueNow),
+    amount_paid: bill.status === "paid" ? cleanAmount(bill.amountPaid) : null,
+    debit_missed: Boolean(bill.debitMissed)
   };
 }
 
@@ -408,8 +426,59 @@ function fromSupabaseRow(row) {
     rescheduleNotes: row.reschedule_notes || "",
     createdAt: row.created_at,
     updatedAt: row.updated_at || row.created_at,
-    remindedFor: row.reminded_for || []
+    remindedFor: row.reminded_for || [],
+    paymentMethod: row.payment_method || "unknown",
+    billerCode: row.biller_code || "",
+    debitAccountLabel: row.debit_account_label || "",
+    payUrl: row.pay_url || "",
+    paidBy: row.paid_by || "",
+    amountDueNow: row.amount_due_now === null || row.amount_due_now === undefined ? null : Number(row.amount_due_now),
+    amountPaid: row.amount_paid === null || row.amount_paid === undefined ? null : Number(row.amount_paid),
+    debitMissed: Boolean(row.debit_missed)
   };
+}
+
+/* ---- payment details (Phase 2). Cleaned here as well as in the app, so a
+   buggy or old client can't store a full account number or an unsafe link. ---- */
+const PAYMENT_METHODS = new Set(["direct_debit", "payto", "card_auto", "bpay", "card_online", "bank_transfer", "other", "unknown"]);
+
+function cleanBillerCode(value) {
+  const digits = String(value || "").replace(/\D/g, "");
+  return digits.length >= 3 && digits.length <= 10 ? digits : null;
+}
+
+// Nickname plus at most the last 4 digits, e.g. "CBA Everyday ••4417".
+function maskAccountLabel(value) {
+  let label = String(value || "").trim().slice(0, 40);
+  if (!label) return null;
+  const digits = label.replace(/\D/g, "");
+  if (digits.length > 4) {
+    label = label.replace(/\d/g, "").replace(/[\s\-\/.•*]+$/, "").replace(/\s{2,}/g, " ").trim();
+    label = `${label} ••${digits.slice(-4)}`.trim();
+  }
+  return label || null;
+}
+
+function cleanPayUrl(value) {
+  const raw = String(value || "").trim();
+  if (!raw || raw.length > 500) return null;
+  try {
+    const url = new URL(raw);
+    return url.protocol === "https:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+function cleanPaidBy(value) {
+  const raw = String(value || "").trim();
+  return raw === "either" || isUuid(raw) ? raw : null;
+}
+
+function cleanAmount(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null;
 }
 
 function jsonResponse(payload, status = 200) {
