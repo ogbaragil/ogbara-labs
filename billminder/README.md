@@ -128,7 +128,7 @@ Each bill records how it's paid: Direct debit, PayTo or Card auto-charge (automa
 
 ## Reminders
 
-The reminder Worker runs once a day (22:00 UTC, 9am Sydney in daylight saving) and sends each person with email reminders on a single digest email. A bill appears when it's inside the person's lead time, due today, or overdue (a nudge at +1 day and +7 days, which can be switched off in settings). Automatic debits get a heads-up instead, then one "Did it come out?" the morning after the debit date if it hasn't been confirmed. Bills marked "Paid by" one household member go only to that person. Each line links to the bill in the app (`/?bill=<id>`).
+The reminder Worker runs once a day (22:00 UTC, 9am Sydney in daylight saving) and sends each person with email reminders on a single digest email. A bill appears when it's inside the person's lead time, due today, or overdue (a nudge at +1 day and +7 days, which can be switched off in settings). Automatic debits get a heads-up instead, then one "Did it come out?" the morning after the debit date if it hasn't been confirmed. Every household member with an account gets reminders for all household bills by default; each person can turn theirs off in settings. Each line links to the bill in the app (`/?bill=<id>`).
 
 Every reminder sent is recorded in `reminder_log` (bill, person, stage, due date) before sending and removed if the send fails, so nothing is sent twice and a failed send is retried next morning. Reminder windows catch up after a missed run; nothing more than 14 days overdue is sent. `bills.reminded_for` is no longer used.
 
