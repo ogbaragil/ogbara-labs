@@ -1,0 +1,26 @@
+# Runs Cleared's automated tests (billminder/tests) on every push or pull
+# request that touches the app. Nothing here deploys anything.
+name: Cleared tests
+
+on:
+  push:
+    paths:
+      - "billminder/**"
+      - ".github/workflows/billminder-tests.yml"
+  pull_request:
+    paths:
+      - "billminder/**"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: billminder/tests
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm test
