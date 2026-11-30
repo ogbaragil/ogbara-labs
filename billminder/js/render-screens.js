@@ -76,7 +76,7 @@ function renderFilteredBills(wrap) {
     : `<div class="empty-state"><h3>Nothing matches</h3><p>Try a different word, or clear the filters.</p></div>`;
   wrap.innerHTML = head + body;
   bindRows(wrap);
-  $("#filtersClear", wrap)?.addEventListener("click", () => { clearBillFilters(); renderBills(); $("#billsSearch")?.focus(); });
+  $("#filtersClear", wrap)?.addEventListener("click", () => { clearBillFilters(); renderBills(); });
 }
 
 function renderBills() {

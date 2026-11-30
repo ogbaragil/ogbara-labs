@@ -221,7 +221,6 @@ function handleRecoveryRedirect() {
   if (token && type === "recovery") {
     state.recoveryToken = token;
     $("#resetPasswordModal").hidden = false;
-    $("#newPasswordInput").focus();
     history.replaceState({}, document.title, location.pathname);
   }
 }

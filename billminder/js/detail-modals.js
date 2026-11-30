@@ -258,7 +258,7 @@ function openNameModal() {
   const input = $("#firstNameInput");
   if (input) input.value = state.settings.firstName || "";
   modal.hidden = false;
-  setTimeout(() => input?.focus(), 60);
+  // No automatic focus: this opens by itself, so the keyboard waits for a tap.
 }
 
 function closeNameModal() {

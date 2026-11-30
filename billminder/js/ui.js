@@ -48,7 +48,7 @@ function uiDialog(opts) {
     const finish = (ok) => {
       root.removeEventListener("keydown", onKey);
       root.remove();
-      if (previous && typeof previous.focus === "function") previous.focus();
+      if (previous && typeof previous.focus === "function") previous.focus({ preventScroll: true });
       resolve({ ok, value: input ? input.value.trim() : undefined });
     };
     const onKey = (event) => {
@@ -118,6 +118,7 @@ function setupModalA11y() {
     const panel = root.querySelector(".sheet-panel, .modal-card") || root;
     const heading = panel.querySelector("h2");
     panel.setAttribute("role", "dialog");
+    panel.setAttribute("tabindex", "-1"); // focusable itself, so opening never needs to pick a field
     panel.setAttribute("aria-modal", "true");
     if (heading) {
       if (!heading.id) heading.id = `${root.id || "modal"}Heading`;
@@ -143,16 +144,19 @@ function setupModalA11y() {
       wasOpen = open;
       if (open) {
         returnFocus.set(root, document.activeElement);
-        // Let the opener fill the panel first, then focus its first field
-        // (or the close button).
+        // Move focus to the panel itself, not to a field: focusing a field
+        // scrolls to it and opens the phone's keyboard, which should only
+        // happen when someone taps the field. Screen readers and keyboards
+        // still land inside the dialog. (Fix, 1 Dec: opening a bill jumped
+        // into "Amount due now".) If the opener already put focus somewhere
+        // inside, that's left alone.
         setTimeout(() => {
           if (!isOpen(root) || panel.contains(document.activeElement)) return;
-          const target = panel.querySelector("[autofocus]") || visibleFocusables(panel).find((el) => el.matches("input, select, textarea")) || closeControl() || visibleFocusables(panel)[0];
-          target?.focus();
+          panel.focus({ preventScroll: true });
         }, 60);
       } else {
         const back = returnFocus.get(root);
-        if (back && document.contains(back) && typeof back.focus === "function") back.focus();
+        if (back && document.contains(back) && typeof back.focus === "function") back.focus({ preventScroll: true });
       }
     }).observe(root, { attributes: true, attributeFilter: ["class", "hidden"] });
   });
