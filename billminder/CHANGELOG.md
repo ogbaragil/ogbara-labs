@@ -2,6 +2,11 @@
 
 All dates are 2026 (Australia/Sydney).
 
+## Fix — no surprise keyboard (1 Dec)
+- Opening a bill jumped into "Amount due now": the cursor went in, the page scrolled and the phone keyboard opened. This came from Phase 5a's accessibility code, which focused the first field of any sheet or dialog as it opened. Now focus goes to the panel itself (screen readers still land inside), and fields get the cursor only when tapped.
+- The same behaviour is gone from: Add / Edit bill, Mark as paid, Reschedule, Account, the first-name prompt, and the password-reset dialog. Clearing a search no longer reopens the keyboard.
+- Kept on purpose (each answers a tap whose point is that field): the name box in New category, "Choose how you pay" taking you to the payment-method picker, and pointing at the payment link after it fails to save.
+
 ## Settings tidy-up — "i" buttons (1 Dec)
 - Phone notifications: the long paragraph is gone. The row shows a short status (On for this device / Off / Blocked in settings / Needs the Home Screen app / Not available here) and an "i" button that explains the current state in the app's dialog. Turn on / Turn off and Send a test are unchanged, now on their own line so the heading doesn't wrap on a phone. Problems (e.g. permission refused) open a dialog; a successful test shows "Test sent".
 - Overdue nudges: its sentence ("A reminder 1 day and 7 days after a missed due date") moved behind an "i" button.
