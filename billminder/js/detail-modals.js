@@ -314,30 +314,70 @@ function openPaidModal(bill) {
 }
 function closePaidModal() { $("#paidModal").hidden = true; state.paidBillId = null; }
 
-// Fetches a short-lived signed URL and shows the stored scan for a bill.
-// Documents live in Supabase Storage (see functions/api/documents.js), so
-// this works from any device or household member while the bill is unpaid.
-// It can legitimately come back empty — e.g. offline, or already removed.
+// Shows the stored scan for a bill. The file comes through Cleared's own
+// server and is shown from a local copy (a blob: URL): Chrome won't display a
+// PDF framed straight from Storage. Whether it's a PDF or a photo is read
+// from the file itself, not its name. Scans live in Supabase Storage (see
+// functions/api/documents.js) until the bill is marked paid.
+let _docViewerUrl = null;
+function releaseDocViewerUrl() {
+  if (_docViewerUrl) { try { URL.revokeObjectURL(_docViewerUrl); } catch { /* ignore */ } }
+  _docViewerUrl = null;
+}
+
+function documentKind(type, fileName) {
+  const t = String(type || "").toLowerCase();
+  if (t === "application/pdf") return "pdf";
+  if (/^image\/(jpeg|png|webp|gif)$/.test(t)) return "image";
+  if (t.startsWith("image/")) return "other"; // e.g. HEIC: most browsers can't show it inline
+  if (!t || t === "application/octet-stream") return /\.pdf$/i.test(fileName || "") ? "pdf" : "other";
+  return "other";
+}
+
 async function openDocumentViewer(bill) {
   const modal = $("#docViewerModal");
   const body = $("#docViewerBody");
   if (!modal || !body) return;
   $("#docViewerTitle").textContent = bill.fileName || "Scanned document";
-  body.innerHTML = `<p class="muted">Loading\u2026</p>`;
+  releaseDocViewerUrl();
+  body.innerHTML = `<p class="muted" role="status">Loading\u2026</p>`;
   modal.hidden = false;
   state.docViewerBillId = bill.id;
 
-  const url = await getBillDocumentUrl(bill.clientBillId);
-  if (state.docViewerBillId !== bill.id) return; // superseded by a newer open
-  if (!url) {
-    body.innerHTML = `<p class="muted">This document isn't available right now. It may have already been removed, or you may be offline.</p>`;
+  const result = await getBillDocument(bill.clientBillId);
+  if (state.docViewerBillId !== bill.id) return; // closed, or superseded by a newer open
+  if (!result.blob) {
+    const message = result.error === "missing"
+      ? "This scan isn't stored any more. Scans are removed when a bill is marked paid."
+      : result.error === "offline"
+        ? "You're offline. Connect to the internet to see this scan."
+        : "Couldn't load this scan just now.";
+    body.innerHTML = `<p class="muted">${escapeHtml(message)}</p>${result.error === "missing" ? "" : `<p class="doc-viewer-retry"><button class="btn ghost sm" id="docViewerRetry" type="button">Try again</button></p>`}`;
+    $("#docViewerRetry", body)?.addEventListener("click", () => openDocumentViewer(bill));
     return;
   }
 
-  const isPdf = /\.pdf$/i.test(bill.fileName || "");
-  body.innerHTML = isPdf
-    ? `<iframe src="${url}" class="doc-viewer-frame" title="Scanned bill"></iframe>`
-    : `<img src="${url}" alt="Scanned bill" class="doc-viewer-img">`;
+  const kind = documentKind(result.blob.type, bill.fileName);
+  const blob = kind === "pdf" && result.blob.type !== "application/pdf" ? new Blob([result.blob], { type: "application/pdf" }) : result.blob;
+  _docViewerUrl = URL.createObjectURL(blob);
+  const url = escapeHtml(_docViewerUrl);
+  const ext = { pdf: "pdf", image: (blob.type.split("/")[1] || "jpg").replace("jpeg", "jpg") }[kind] || (blob.type === "image/heic" ? "heic" : "bin");
+  const base = String(bill.fileName || `${bill.biller || "bill"} scan`).replace(/\.[a-z0-9]{2,5}$/i, "").replace(/[\\/:*?"<>|]/g, "-").slice(0, 80) || "bill scan";
+  const actions = `<div class="doc-viewer-actions">
+      ${kind === "other" ? "" : `<a class="btn ghost sm" href="${url}" target="_blank" rel="noopener">Open full screen</a>`}
+      <a class="btn ghost sm" href="${url}" download="${escapeHtml(`${base}.${ext}`)}">Download</a>
+    </div>`;
+  if (kind === "pdf") {
+    body.innerHTML = `<iframe src="${url}" class="doc-viewer-frame" title="Scanned bill"></iframe>${actions}`;
+  } else if (kind === "image") {
+    body.innerHTML = `<img src="${url}" alt="Scanned bill" class="doc-viewer-img">${actions}`;
+    $(".doc-viewer-img", body)?.addEventListener("error", () => {
+      const img = $(".doc-viewer-img", body);
+      if (img) img.outerHTML = `<p class="muted">This photo can't be shown here. Download it to view.</p>`;
+    });
+  } else {
+    body.innerHTML = `<p class="muted">This scan can't be shown here. Download it to view.</p>${actions}`;
+  }
 }
 
 function closeDocumentViewer() {
@@ -346,6 +386,7 @@ function closeDocumentViewer() {
   const body = $("#docViewerBody");
   if (body) body.innerHTML = "";
   state.docViewerBillId = null;
+  releaseDocViewerUrl();
 }
 
 function savePaidBill() {

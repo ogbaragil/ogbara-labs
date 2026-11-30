@@ -37,20 +37,19 @@ async function saveBillDocument(clientBillId, file) {
 // Returns a short-lived signed URL for viewing the document, or null if it
 // isn't available (not stored, already deleted, or this device/session can't
 // reach it).
-async function getBillDocumentUrl(clientBillId) {
-  if (!clientBillId || !useCloudflareSync()) return null;
+// Downloads a bill's stored scan through Cleared's own server (see
+// functions/api/documents.js, raw=1), so the viewer can show it from a local
+// copy. Returns { blob } or { error: "missing" | "failed" | "offline" }.
+async function getBillDocument(clientBillId) {
+  if (!clientBillId || !useCloudflareSync()) return { error: "offline" };
   try {
-    const params = new URLSearchParams({
-      clientBillId,
-      appInstanceId: state.settings.appInstanceId || "",
-      syncSecret: state.settings.syncSecret || ""
-    });
+    const params = new URLSearchParams({ clientBillId, raw: "1" });
     const response = await cloudflareFileRequest(`/api/documents?${params.toString()}`);
-    if (!response.ok) return null;
-    const payload = await response.json().catch(() => null);
-    return payload?.url || null;
+    if (response.status === 404) return { error: "missing" };
+    if (!response.ok) return { error: "failed" };
+    return { blob: await response.blob() };
   } catch {
-    return null;
+    return { error: navigator.onLine === false ? "offline" : "failed" };
   }
 }
 
