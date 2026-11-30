@@ -52,7 +52,7 @@ async function membershipOf(env, userId) {
 }
 
 async function pendingInvitesFrom(env, userId) {
-  const response = await svc(env, `/rest/v1/household_invites?inviter_id=eq.${encodeURIComponent(userId)}&status=eq.pending&select=invite_email,token,created_at`);
+  const response = await svc(env, `/rest/v1/household_invites?inviter_id=eq.${encodeURIComponent(userId)}&status=eq.pending&select=invite_email,token,created_at,send_email,emailed_at`);
   return response.ok ? await response.json().catch(() => []) : [];
 }
 
