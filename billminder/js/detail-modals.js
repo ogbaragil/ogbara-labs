@@ -316,7 +316,8 @@ function closePaidModal() { $("#paidModal").hidden = true; state.paidBillId = nu
 
 // Shows the stored scan for a bill. The file comes through Cleared's own
 // server and is shown from a local copy (a blob: URL): Chrome won't display a
-// PDF framed straight from Storage. Whether it's a PDF or a photo is read
+// PDF framed straight from Storage. PDFs get a panel (Open full screen,
+// Download) instead of an inline preview; photos show inline. Whether it's a PDF or a photo is read
 // from the file itself, not its name. Scans live in Supabase Storage (see
 // functions/api/documents.js) until the bill is marked paid.
 let _docViewerUrl = null;
@@ -338,7 +339,7 @@ async function openDocumentViewer(bill) {
   const modal = $("#docViewerModal");
   const body = $("#docViewerBody");
   if (!modal || !body) return;
-  $("#docViewerTitle").textContent = bill.fileName || "Scanned document";
+  $("#docViewerTitle").textContent = bill.biller ? `${bill.biller} scan` : "Scanned document";
   releaseDocViewerUrl();
   body.innerHTML = `<p class="muted" role="status">Loading\u2026</p>`;
   modal.hidden = false;
@@ -368,7 +369,20 @@ async function openDocumentViewer(bill) {
       <a class="btn ghost sm" href="${url}" download="${escapeHtml(`${base}.${ext}`)}">Download</a>
     </div>`;
   if (kind === "pdf") {
-    body.innerHTML = `<iframe src="${url}" class="doc-viewer-frame" title="Scanned bill"></iframe>${actions}`;
+    // No inline PDF preview (Gilbert, 1 Dec): phones such as Chrome for
+    // Android can't show a PDF inside a page, which left a grey broken box.
+    // A plain panel instead; Open full screen uses the phone's own PDF viewer.
+    const size = blob.size >= 1048576 ? `${(blob.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(blob.size / 1024))} KB`;
+    body.innerHTML = `<div class="doc-panel">
+      <svg class="doc-panel-ic" viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg>
+      <p class="doc-panel-name">${escapeHtml(`${base}.pdf`)}</p>
+      <p class="doc-panel-meta">PDF scan \u00b7 ${size}</p>
+      <p class="doc-panel-hint">Tap Open full screen to view it.</p>
+      <div class="doc-panel-actions">
+        <a class="btn primary" href="${url}" target="_blank" rel="noopener">Open full screen</a>
+        <a class="btn ghost" href="${url}" download="${escapeHtml(`${base}.pdf`)}">Download</a>
+      </div>
+    </div>`;
   } else if (kind === "image") {
     body.innerHTML = `<img src="${url}" alt="Scanned bill" class="doc-viewer-img">${actions}`;
     $(".doc-viewer-img", body)?.addEventListener("error", () => {
