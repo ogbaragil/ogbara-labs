@@ -44,6 +44,7 @@ function init() {
   setupAuth();
   setupInstall();
   setupModalA11y();
+  setupInfoButtons();
 
   handleRecoveryRedirect();
   handleInviteRedirect();

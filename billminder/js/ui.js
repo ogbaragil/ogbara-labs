@@ -82,6 +82,33 @@ async function uiPrompt(label, opts = {}) {
 }
 
 /* ---------------- sheets and modals already in index.html ---------------- */
+/* ---- "i" info buttons (1 Dec) ----
+   A settings row keeps a short status; the longer explanation sits behind a
+   small "i" button and opens in the app's own dialog (uiAlert above).
+   Markup:  <button class="info-btn" type="button" data-info="push" aria-label="About phone notifications">…</button>
+   Text:    registerInfo("push", { title: "Phone notifications", text: () => "…" })
+            text may be a string or a function (so it can follow the row's state).
+   One delegated listener (setupInfoButtons, called from init) serves them all. */
+const _infoTopics = {};
+function registerInfo(key, topic) { _infoTopics[key] = topic; }
+
+function infoTopicText(key) {
+  const topic = _infoTopics[key];
+  if (!topic) return "";
+  return typeof topic.text === "function" ? topic.text() : String(topic.text || "");
+}
+
+function setupInfoButtons() {
+  document.addEventListener("click", (event) => {
+    const button = event.target?.closest?.(".info-btn[data-info]");
+    if (!button) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const topic = _infoTopics[button.dataset.info];
+    if (topic) uiAlert(infoTopicText(button.dataset.info), { title: topic.title, confirmLabel: "Got it" });
+  });
+}
+
 function setupModalA11y() {
   const roots = Array.from(document.querySelectorAll(".sheet, .modal-backdrop")).filter((el) => !el.classList.contains("ui-dialog"));
   const isOpen = (el) => (el.classList.contains("sheet") ? el.classList.contains("open") : !el.hidden);

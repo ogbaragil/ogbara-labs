@@ -442,7 +442,37 @@ function urlBase64ToUint8Array(text) {
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 }
 
-async function renderPushRow(message = "") {
+// The row shows a short status; the explanation for the current state is
+// behind the row's "i" button (registerInfo below). Errors open a dialog.
+let _pushState = "off"; // on | off | denied | ios-browser | unsupported
+
+const PUSH_STATUS = {
+  on: "On for this device",
+  off: "Off",
+  denied: "Blocked in settings",
+  "ios-browser": "Needs the Home Screen app",
+  unsupported: "Not available here"
+};
+
+registerInfo("push", {
+  title: "Phone notifications",
+  text: () => {
+    const base = "Get your daily bill reminder as a notification on this device, as well as by email. It's set separately on each phone or computer you use.";
+    if (_pushState === "ios-browser") return "On iPhone, notifications only work in the Home Screen app.\n\nIn Safari, tap Share, then Add to Home Screen. Open Cleared from your Home Screen and turn notifications on here.";
+    if (_pushState === "unsupported") return "This browser can't show notifications. Email reminders still work.";
+    if (_pushState === "denied") return `${base}\n\nNotifications are blocked for Cleared on this device. Allow them in your phone or browser settings, then tap Turn on.`;
+    if (_pushState === "on") return `${base}\n\nUse Send a test to check they arrive. Turn off stops them on this device only; email reminders carry on.`;
+    return `${base}\n\nTap Turn on, then allow notifications when asked.`;
+  }
+});
+
+registerInfo("overdue", {
+  title: "Overdue nudges",
+  text: "If a bill is still unpaid after its due date, you'll get a reminder 1 day and 7 days after it was due."
+});
+
+// note: a short, temporary status (e.g. "Test sent") in place of the usual one.
+async function renderPushRow(note = "") {
   const row = $("#pushRow"), hint = $("#pushHint"), button = $("#pushButton"), test = $("#pushTestButton");
   if (!row || !hint || !button) return;
   const support = pushSupport();
@@ -450,12 +480,10 @@ async function renderPushRow(message = "") {
   row.hidden = false;
   if (!support.ok) {
     button.hidden = true; if (test) test.hidden = true;
-    hint.textContent = support.reason === "ios-browser"
-      ? "On iPhone: tap Share, then Add to Home Screen. Open Cleared from your Home Screen to turn notifications on."
-      : "This browser doesn't support notifications. Email reminders still work.";
+    _pushState = support.reason === "ios-browser" ? "ios-browser" : "unsupported";
+    hint.textContent = PUSH_STATUS[_pushState];
     return;
   }
-  if (!hint.textContent) hint.textContent = "Get your daily bill reminder as a notification on this device.";
   if (!button.dataset.state) { button.hidden = false; button.textContent = "Turn on"; }
   const sub = await currentPushSubscription().catch(() => null);
   const on = Boolean(sub) && Notification.permission === "granted";
@@ -463,16 +491,23 @@ async function renderPushRow(message = "") {
   button.textContent = on ? "Turn off" : "Turn on";
   button.dataset.state = on ? "on" : "off";
   if (test) test.hidden = !on;
-  hint.textContent = message || (Notification.permission === "denied"
-    ? "Notifications are blocked for Cleared. Allow them in your device settings, then try again."
-    : on ? "On for this device. You'll get the daily reminder here as well as by email."
-         : "Get your daily bill reminder as a notification on this device.");
+  _pushState = on ? "on" : Notification.permission === "denied" ? "denied" : "off";
+  hint.textContent = note || PUSH_STATUS[_pushState];
+}
+
+// Problems get a dialog (they need explaining); the row goes back to its status.
+async function pushProblem(message) {
+  await renderPushRow();
+  await uiAlert(message, { title: "Phone notifications" });
 }
 
 async function enablePush() {
   // Ask first, straight from the tap: iPhone only allows the prompt then.
   const permission = await Notification.requestPermission();
-  if (permission !== "granted") { renderPushRow(); return; }
+  if (permission !== "granted") {
+    if (permission === "denied") { await pushProblem("Notifications are blocked for Cleared on this device. Allow them in your phone or browser settings, then tap Turn on."); return; }
+    renderPushRow(); return;
+  }
   try {
     const keyResponse = await cloudflareSyncRequest("/api/push");
     const keyPayload = await keyResponse.json().catch(() => null);
@@ -482,9 +517,9 @@ async function enablePush() {
     const sub = existing || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(keyPayload.publicKey) });
     const saved = await cloudflareSyncRequest("/api/push", { method: "POST", body: JSON.stringify({ subscription: sub.toJSON() }) });
     if (!saved.ok) { const p = await saved.json().catch(() => null); throw new Error(p?.error || "Could not turn on notifications."); }
-    renderPushRow("Notifications are on. Tap “Send a test” to check they arrive.");
+    renderPushRow();
   } catch (err) {
-    renderPushRow(err.message || "Could not turn on notifications.");
+    pushProblem(err.message || "Could not turn on notifications.");
   }
 }
 
@@ -498,7 +533,7 @@ async function disablePush({ quiet = false } = {}) {
       }
       await sub.unsubscribe().catch(() => {});
     }
-    if (!quiet) renderPushRow("Notifications are off for this device.");
+    if (!quiet) renderPushRow();
   } catch {
     if (!quiet) renderPushRow();
   }
@@ -509,5 +544,6 @@ async function testPush() {
   if (!sub) { renderPushRow(); return; }
   const response = await cloudflareSyncRequest("/api/push?test=1", { method: "POST", body: JSON.stringify({ endpoint: sub.endpoint }) });
   const payload = await response.json().catch(() => null);
-  renderPushRow(response.ok ? "Test sent — it should appear in a few seconds." : (payload?.error || "Could not send a test."));
+  if (response.ok) renderPushRow("Test sent");
+  else pushProblem(payload?.error || "Could not send a test.");
 }
