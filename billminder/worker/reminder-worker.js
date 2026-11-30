@@ -1,3 +1,5 @@
+import { ensureVapidKeys, sendPush, vapidSubject } from "./webpush.js";
+
 const DEFAULT_SUPABASE_URL =
   "https://qfjudxzxyvqraogwskwc.supabase.co";
 
@@ -10,7 +12,16 @@ export default {
       controller.scheduledTime || Date.now()
     );
 
-    ctx.waitUntil(runReminders(env, runDate));
+    // Two schedules (wrangler.reminders.toml): the 15-minute one only sends
+    // queued household invites; any other (the daily 9am run) sends the
+    // reminder digests, then any queued invites too.
+    if (controller.cron === INVITE_CRON) {
+      ctx.waitUntil(runInviteEmails(env, runDate));
+      return;
+    }
+    ctx.waitUntil(
+      runReminders(env, runDate).finally(() => runInviteEmails(env, runDate))
+    );
   },
 
   /**
@@ -137,6 +148,9 @@ export default {
    ============================================================ */
 
 const AUTO_METHODS = ["direct_debit", "payto", "card_auto"];
+const INVITE_CRON = "*/15 * * * *";
+const INVITE_MAX_ATTEMPTS = 3;
+const INVITE_MAX_AGE_DAYS = 7;
 const LOOKBACK_DAYS = 14;
 const DEFAULT_APP_URL = "https://cleared.ogbara.com.au";
 
@@ -151,12 +165,11 @@ async function runReminders(env, runDate) {
   const settings = await supabaseFetch(
     env,
     "/rest/v1/user_settings" +
-      "?email_reminders=eq.true" +
-      "&select=user_id,email,first_name,reminder_lead_days,timezone,overdue_nudges"
+      "?select=user_id,email,first_name,email_reminders,reminder_lead_days,timezone,overdue_nudges"
   ).then(readJsonResponse);
 
   console.log(
-    `[Reminders] Found ${settings.length} user(s) with reminders enabled`
+    `[Reminders] Checking ${settings.length} user(s)`
   );
 
   let emailsSent = 0;
@@ -204,6 +217,14 @@ async function remindUser(env, setting, runDate, dryRun) {
   const today = localDateString(runDate, timezone);
   const overdueNudges = setting.overdue_nudges !== false;
 
+  // Channels: email when the person has email reminders on; phone
+  // notifications for each device where they've turned them on.
+  const devices = await fetchPushSubscriptions(env, setting.user_id);
+  const channels = [];
+  if (setting.email_reminders) channels.push("email");
+  if (devices.length) channels.push("push");
+  if (!channels.length) return { sent: false, items: 0, alreadySent: 0 };
+
   const scope = await fetchUserScope(env, setting.user_id);
   const bills = await fetchCandidateBills(
     env,
@@ -220,7 +241,7 @@ async function remindUser(env, setting, runDate, dryRun) {
   }
 
   console.log(
-    `[Reminders] ${setting.user_id}: today ${today} (${timezone}), lead ${leadDays}, ${items.length} item(s) in a reminder window`
+    `[Reminders] ${setting.user_id}: today ${today} (${timezone}), lead ${leadDays}, ${items.length} item(s) in a reminder window, channels ${channels.join("+")}`
   );
 
   if (!items.length) return { sent: false, items: 0, alreadySent: 0 };
@@ -228,40 +249,105 @@ async function remindUser(env, setting, runDate, dryRun) {
   if (dryRun) {
     const preview = buildDigest(env, setting, items, today);
     console.log(
-      `[Reminders] DRY RUN for ${setting.user_id}: would send "${preview.subject}" — ` +
+      `[Reminders] DRY RUN for ${setting.user_id} (${channels.join("+")}${devices.length ? `, ${devices.length} device(s)` : ""}): would send "${preview.subject}" — ` +
         items.map((item) => `${item.bill.biller} [${item.stage}, due ${item.bill.due_date}]`).join("; ")
     );
     return { sent: false, items: items.length, alreadySent: 0 };
   }
 
-  // Record first; only rows that weren't already there come back.
-  const claimed = await claimReminders(env, setting.user_id, items);
-  const claimedKeys = new Set(claimed.map((row) => `${row.bill_id}|${row.stage}`));
-  const toSend = items.filter((item) => claimedKeys.has(`${item.bill.id}|${item.stage}`));
-  const alreadySent = items.length - toSend.length;
+  let sentAny = false;
+  let itemsSent = 0;
+  let alreadySent = 0;
+  let firstError = null;
 
-  if (!toSend.length) {
-    console.log(`[Reminders] ${setting.user_id}: everything already sent`);
-    return { sent: false, items: 0, alreadySent };
+  for (const channel of channels) {
+    // Record first; only rows that weren't already there come back.
+    const claimed = await claimReminders(env, setting.user_id, items, channel);
+    const claimedKeys = new Set(claimed.map((row) => `${row.bill_id}|${row.stage}`));
+    const toSend = items.filter((item) => claimedKeys.has(`${item.bill.id}|${item.stage}`));
+    alreadySent += items.length - toSend.length;
+    if (!toSend.length) continue;
+
+    try {
+      if (channel === "email") {
+        const result = await sendEmail(env, setting, buildDigest(env, setting, toSend, today));
+        console.log(`[Reminders] ${setting.user_id}: email digest sent with ${toSend.length} item(s). Resend ID: ${result?.id || "unknown"}`);
+      } else {
+        const delivered = await sendPushDigest(env, setting.user_id, devices, toSend);
+        console.log(`[Reminders] ${setting.user_id}: notification delivered to ${delivered} of ${devices.length} device(s)`);
+      }
+      sentAny = true;
+      itemsSent += toSend.length;
+    } catch (sendError) {
+      // Undo this channel's records so the next run retries them.
+      await releaseReminders(env, claimed.map((row) => row.id)).catch((rollbackError) => {
+        console.error(
+          `[Reminders] Could not release ${channel} reminder records for ${setting.user_id}:`,
+          rollbackError?.message || rollbackError
+        );
+      });
+      console.error(`[Reminders] ${channel} failed for ${setting.user_id}:`, sendError?.message || sendError);
+      firstError = firstError || sendError;
+    }
   }
 
-  try {
-    const digest = buildDigest(env, setting, toSend, today);
-    const result = await sendEmail(env, setting, digest);
-    console.log(
-      `[Reminders] ${setting.user_id}: digest sent with ${toSend.length} item(s). Resend ID: ${result?.id || "unknown"}`
-    );
-    return { sent: true, items: toSend.length, alreadySent };
-  } catch (sendError) {
-    // Undo the records so the next run retries these items.
-    await releaseReminders(env, claimed.map((row) => row.id)).catch((rollbackError) => {
-      console.error(
-        `[Reminders] Could not release reminder records for ${setting.user_id}:`,
-        rollbackError?.message || rollbackError
-      );
-    });
-    throw sendError;
+  // One channel failing doesn't stop the other; report it after both ran.
+  if (firstError && !sentAny) throw firstError;
+  return { sent: sentAny, items: itemsSent, alreadySent };
+}
+
+/* ============================================================
+   PHONE NOTIFICATIONS (Phase 3 step 8)
+   ============================================================ */
+
+async function fetchPushSubscriptions(env, userId) {
+  return supabaseFetch(
+    env,
+    `/rest/v1/push_subscriptions?user_id=eq.${encodeURIComponent(userId)}&select=id,endpoint,p256dh,auth,failure_count`
+  ).then(readJsonResponse);
+}
+
+// One notification per morning, summarising the same items as the email.
+// Succeeds if at least one device accepted it. Devices whose subscription is
+// gone are removed; repeated failures (5) remove them too.
+async function sendPushDigest(env, userId, devices, items) {
+  const keys = await ensureVapidKeys((path, options) => supabaseFetch(env, path, options));
+  const subject = digestSubject(items).replace(/^Cleared: /, "");
+  const names = Array.from(new Set(items.map((item) => item.bill.biller)));
+  const body = `${subject[0].toUpperCase()}${subject.slice(1)} · ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` +${names.length - 3} more` : ""}`;
+  const url = items.length === 1 ? `/?bill=${encodeURIComponent(items[0].bill.client_bill_id || items[0].bill.id)}` : "/";
+  const message = { title: "Cleared", body, url, tag: "cleared-daily" };
+
+  let delivered = 0;
+  for (const device of devices) {
+    let result;
+    try {
+      result = await sendPush(device, message, keys, vapidSubject(env));
+    } catch (error) {
+      result = { ok: false, gone: false, status: 0 };
+    }
+    if (result.ok) {
+      delivered += 1;
+      await supabaseFetch(env, `/rest/v1/push_subscriptions?id=eq.${encodeURIComponent(device.id)}`, {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ last_success_at: new Date().toISOString(), failure_count: 0 })
+      }).catch(() => {});
+    } else if (result.gone || Number(device.failure_count || 0) + 1 >= 5) {
+      await supabaseFetch(env, `/rest/v1/push_subscriptions?id=eq.${encodeURIComponent(device.id)}`, {
+        method: "DELETE",
+        headers: { Prefer: "return=minimal" }
+      }).catch(() => {});
+    } else {
+      await supabaseFetch(env, `/rest/v1/push_subscriptions?id=eq.${encodeURIComponent(device.id)}`, {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ failure_count: Number(device.failure_count || 0) + 1 })
+      }).catch(() => {});
+    }
   }
+  if (!delivered) throw new Error(`No device accepted the notification for user ${userId}.`);
+  return delivered;
 }
 
 /* ============================================================
@@ -323,13 +409,13 @@ async function fetchCandidateBills(env, userId, householdId, fromDate, toDate) {
 }
 
 // Records the items; returns only the rows newly created (not already sent).
-async function claimReminders(env, userId, items) {
+async function claimReminders(env, userId, items, channel = "email") {
   const rows = items.map((item) => ({
     bill_id: item.bill.id,
     user_id: userId,
     stage: item.stage,
     due_date: item.bill.due_date,
-    channel: "email"
+    channel
   }));
   return supabaseFetch(
     env,
@@ -473,6 +559,120 @@ function describeWhen(stage, dueDate, today) {
   if (days > 1) return `due ${date} (in ${days} days)`;
   const overdue = Math.abs(days);
   return `${overdue} day${overdue === 1 ? "" : "s"} overdue (was due ${date})`;
+}
+
+/* ============================================================
+   HOUSEHOLD INVITE EMAILS (Phase 3 step 7)
+   ============================================================
+
+   The app queues an invite (household_invites.send_email = true). Every 15
+   minutes this sends each queued, still-pending invite once: it first marks
+   emailed_at (only if still empty, so two runs can't both send it), and on a
+   failed send clears it again and counts the attempt (up to 3).
+   ============================================================ */
+
+async function runInviteEmails(env, runDate) {
+  try {
+    validateConfig(env);
+    const since = new Date(runDate.getTime() - INVITE_MAX_AGE_DAYS * 86400000).toISOString();
+    const invites = await supabaseFetch(
+      env,
+      "/rest/v1/household_invites" +
+        "?status=eq.pending&send_email=is.true&emailed_at=is.null" +
+        `&email_attempts=lt.${INVITE_MAX_ATTEMPTS}` +
+        `&created_at=gte.${encodeURIComponent(since)}` +
+        "&select=id,inviter_id,invite_email,token,email_attempts&order=created_at.asc&limit=20"
+    ).then(readJsonResponse);
+
+    if (!invites.length) return { sent: 0 };
+    let sent = 0;
+
+    for (const invite of invites) {
+      const claimed = await supabaseFetch(
+        env,
+        `/rest/v1/household_invites?id=eq.${encodeURIComponent(invite.id)}&emailed_at=is.null&status=eq.pending`,
+        {
+          method: "PATCH",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify({ emailed_at: new Date().toISOString() })
+        }
+      ).then(readJsonResponse);
+      if (!claimed.length) continue; // revoked, accepted or already sent meanwhile
+
+      try {
+        const inviter = await supabaseFetch(
+          env,
+          `/rest/v1/user_settings?user_id=eq.${encodeURIComponent(invite.inviter_id)}&select=first_name,email&limit=1`
+        ).then(readJsonResponse);
+        await sendInviteEmail(env, invite, inviter[0] || {});
+        sent += 1;
+        console.log(`[Invites] Sent invite ${invite.id}`);
+      } catch (error) {
+        console.error(`[Invites] Invite ${invite.id} failed:`, error?.message || error);
+        await supabaseFetch(
+          env,
+          `/rest/v1/household_invites?id=eq.${encodeURIComponent(invite.id)}`,
+          {
+            method: "PATCH",
+            headers: { Prefer: "return=minimal" },
+            body: JSON.stringify({ emailed_at: null, email_attempts: Number(invite.email_attempts || 0) + 1 })
+          }
+        ).catch(() => {});
+      }
+    }
+    console.log(`[Invites] Finished. Sent=${sent} of ${invites.length}`);
+    return { sent };
+  } catch (error) {
+    console.error("[Invites] Run failed:", error?.message || error);
+    return { sent: 0, error: true };
+  }
+}
+
+async function sendInviteEmail(env, invite, inviter) {
+  const to = String(invite.invite_email || "").trim();
+  if (!isEmail(to)) throw new Error("Invalid invite email address.");
+  if (env.RESEND_ALLOWED_TO && to.toLowerCase() !== env.RESEND_ALLOWED_TO.trim().toLowerCase()) {
+    throw new Error("Invite recipient is blocked by RESEND_ALLOWED_TO.");
+  }
+
+  const appUrl = String(env.APP_URL || DEFAULT_APP_URL).replace(/\/+$/, "");
+  const link = `${appUrl}/?invite=${encodeURIComponent(invite.token)}`;
+  const name = String(inviter.first_name || "").trim() || String(inviter.email || "").split("@")[0] || "Someone";
+  const subject = `${name} invited you to share bills on Cleared`;
+  const text = [
+    "Hi,",
+    "",
+    `${name} has invited you to share their household bills on Cleared, so you both see the same bills, payments and reminders.`,
+    "",
+    `Accept the invitation: ${link}`,
+    "",
+    `Sign in (or create an account) with this email address, ${to}, to join.`,
+    "If you weren't expecting this, you can ignore this email."
+  ].join("\n");
+  const html = `<!doctype html>
+<html>
+  <body style="margin:0;padding:0;background:#f5f5f3;font-family:Arial,Helvetica,sans-serif;color:#222222;">
+    <div style="max-width:560px;margin:0 auto;padding:28px 18px;">
+      <div style="background:#ffffff;border-radius:18px;padding:26px;">
+        <p style="margin:0 0 6px;font-size:13px;font-weight:bold;color:#16a34a;">CLEARED</p>
+        <h1 style="font-size:20px;line-height:1.3;margin:0 0 10px;">${escapeHtml(subject)}</h1>
+        <p style="font-size:15px;line-height:1.5;margin:0 0 18px;">${escapeHtml(name)} has invited you to share their household bills, so you both see the same bills, payments and reminders.</p>
+        <p style="margin:0 0 18px;"><a href="${escapeHtml(link)}" style="display:inline-block;background:#16a34a;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:10px;">Accept invitation</a></p>
+        <p style="color:#666666;font-size:13px;line-height:1.5;margin:0;">Sign in (or create an account) with this email address, ${escapeHtml(to)}, to join. If you weren't expecting this, you can ignore this email.</p>
+      </div>
+    </div>
+  </body>
+</html>`;
+
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: env.RESEND_FROM_EMAIL, to: [to], subject, text, html })
+  });
+  if (!response.ok) {
+    const result = await response.json().catch(() => null);
+    throw new Error(`Resend email failed with HTTP ${response.status}${result?.name ? ` (${result.name})` : ""}.`);
+  }
 }
 
 /* ============================================================
