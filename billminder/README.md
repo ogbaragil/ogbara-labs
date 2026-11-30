@@ -7,7 +7,7 @@ Cleared is a local-first PWA that scans statements, tracks due dates and amounts
 ## Project layout
 
 - `index.html`, `styles.css`, `manifest.webmanifest`, `sw.js`, `icons/` — the app shell.
-- `js/` — the app script, split into plain scripts that share one global scope and load in the order `index.html` lists them (`errors.js` first, `main.js` last). No build step.
+- `js/` — the app script, split into plain scripts that share one global scope and load in the order `index.html` lists them (`errors.js` first, `main.js` last). No build step. `js/theme.js` is the one exception: it loads in `<head>` without `defer` so the theme is set before the first paint. `js/ui.js` holds the app's own dialogs (`uiConfirm`, `uiAlert`, `uiPrompt`) — the app never uses the browser's `alert`/`confirm`/`prompt`, and the tests fail if it does.
 - `functions/api/` — Cloudflare Pages Functions (the app's API).
 - `worker/` — the reminder Worker (`reminder-worker.js`) and the Web Push helper it shares with `functions/api/push.js` (`webpush.js`).
 - `supabase/schema.sql` — the full current database schema (safe to re-run); `supabase/migrations/` — each change in the order it was applied to the live project.
@@ -169,3 +169,11 @@ On a device where the person taps "Turn on" (Settings → Phone notifications), 
 - Devices are stored in `push_subscriptions` (only known push services are accepted). A device that's been removed, or fails 5 times in a row, is dropped. Signing out turns notifications off for that device.
 - Notifications are deduplicated per channel in `reminder_log`, like email.
 - `worker/webpush.js` (RFC 8291 encryption + RFC 8292 VAPID, Web Crypto only) is shared by the Worker and `functions/api/push.js`.
+
+## Look and feel
+
+- **Dark mode.** Settings → Appearance → Theme: Match my phone (default), Light or Dark. All colours are CSS variables in `styles.css` (`:root` for light; `[data-theme="dark"]` and the `prefers-color-scheme` block for dark). Add new colours as variables in all three places, not as hard-coded values. The choice is per device (`cleared:theme` in local storage), isn't synced, and survives sign-out.
+- **Contrast.** Text colours meet WCAG AA (4.5:1) on cards and on the page background in both themes.
+- **Dialogs and sheets.** Every sheet and modal is announced as a dialog, keeps keyboard focus inside while open, closes with Escape and returns focus to where it was (`setupModalA11y` in `js/ui.js`).
+- **Bills search and filters.** The search box matches biller, notes, reference and category (every word must match). The filter button adds Category and How it's paid. Either one shows a flat list of matches, with a count and total, within the selected tab. Overview shortcuts clear an old search.
+

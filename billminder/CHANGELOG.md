@@ -2,6 +2,15 @@
 
 All dates are 2026 (Australia/Sydney).
 
+## Phase 5a — UI polish (30 Nov)
+- Dark mode, with a Theme setting (Match my phone / Light / Dark) and no white flash on opening.
+- Search and filters on the Bills screen: search by biller, notes, reference or category; filter by category and by how a bill is paid.
+- The app's own dialogs replace the browser's pop-ups (sign out, clear all bills, leave household, accept invite, new category). They can be used with a keyboard and a screen reader.
+- All sheets and modals are announced as dialogs, keep focus inside, close with Escape and put focus back where it was. Settings switches have names; sync status and search results are announced.
+- Text contrast raised to WCAG AA in both themes (small grey, orange and green text was too faint); touch targets at least 44 px on the new controls.
+- Totals made consistent: "To pay this month" includes overdue bills everywhere (Overview tile, Bills summary, the month card), and the "cleared" percentage is measured in dollars.
+- Fixes: a bill could be listed under both "Due this week" and "Upcoming (later)" near month end; "Paid this month" tile said "to pay"; paid-history months counted unpaid bills; "day(s)" wording; overdue/due-soon chips and stat tiles wrapped mid-phrase; settings descriptions were cut off; the phone-notification row could stay blank.
+
 ## Phase 4a — engineering base (30 Nov)
 - App script split from one 3,200-line `app.js` into ordered plain scripts in `js/` (no build step, behaviour unchanged).
 - Automated tests in `tests/` (12 suites) and a GitHub Actions workflow that runs them on every push.
