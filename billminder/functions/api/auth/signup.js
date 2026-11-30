@@ -3,8 +3,8 @@ export async function onRequestPost({ request, env }) {
   const email = String(payload?.email || "").trim();
   const password = String(payload?.password || "");
 
-  if (!email || password.length < 6) {
-    return jsonResponse({ error: "Enter an email and a password with at least 6 characters." }, 400);
+  if (!email || password.length < 10) {
+    return jsonResponse({ error: "Enter an email and a password with at least 10 characters." }, 400);
   }
 
   const redirectTo = new URL("/", request.url).toString();

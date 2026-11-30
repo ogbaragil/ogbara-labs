@@ -7,8 +7,8 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ error: "Password reset link is missing or expired." }, 400);
   }
 
-  if (password.length < 6) {
-    return jsonResponse({ error: "Enter a password with at least 6 characters." }, 400);
+  if (password.length < 10) {
+    return jsonResponse({ error: "Enter a password with at least 10 characters." }, 400);
   }
 
   const response = await supabaseAuthFetch(env, "/auth/v1/user", {
