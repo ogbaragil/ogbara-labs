@@ -169,7 +169,7 @@ function paidByLabel(value) {
 
 const DEFAULT_SETTINGS = {
   reminderLeadDays: 3,
-  emailReminders: false,
+  emailReminders: true, // everyone with an account gets reminders unless they turn them off
   overdueNudges: true,
   firstName: "",
   namePrompted: false,
