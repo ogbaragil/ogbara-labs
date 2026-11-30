@@ -15,6 +15,7 @@ const TOMB_KEY = "cleared:tombstones";
 const DIRTY_KEY = "cleared:dirty";
 const DELQ_KEY = "cleared:delqueue";
 const REMEMBER_KEY = "cleared:remember";
+const OWNER_KEY = "cleared:owner"; // user id the local bills on this device belong to
 const TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 const LEGACY = { bills: "bill-minder:bills", settings: "bill-minder:settings", auth: "bill-minder:auth" };
 
@@ -122,6 +123,9 @@ function init() {
   saveSyncQueues();
   state.settings = { ...DEFAULT_SETTINGS, ...readJson(SETTINGS_KEY, {}) };
   state.auth = readAuth();
+  // A device that's still signed in keeps its data; anything left behind by a
+  // different account is cleared before it can be shown or synced.
+  claimLocalData(state.auth?.userId, { adoptUnowned: true });
   state.view = "overview";
   state.billsTab = "all";
   state.billsFocus = null;
@@ -1425,9 +1429,11 @@ function resetBillForm() {
 
 async function saveBillFromForm(event) {
   event.preventDefault();
-  const amount = Number($("#amountInput").value);
+  const amountText = String($("#amountInput").value || "").trim();
+  const amount = Number(amountText);
   const dueDate = $("#dueDateInput").value;
-  if (!$("#billerInput").value.trim() || !amount || !dueDate) return;
+  // $0 is a valid amount (e.g. a statement already covered by credit).
+  if (!$("#billerInput").value.trim() || amountText === "" || !Number.isFinite(amount) || amount < 0 || !dueDate) return;
 
   let changed = null;
   if (state.editingBillId) {
@@ -1614,18 +1620,13 @@ function deleteBill(id) {
   scheduleSync();
 }
 
-// All real rows that belong to the same recurring bill. We match on seriesId
-// AND on a biller+category signature, because seriesId can get reset to a row's
-// own id after a sync if the server hasn't stored series_id — signature matching
-// keeps "delete all occurrences" working regardless.
-function billSignature(b) {
-  return `${(b.biller || "").trim().toLowerCase()}|${b.category || ""}`;
-}
+// All rows that belong to the same recurring bill: matched on seriesId only.
+// (An older biller+category match also caught unrelated bills — e.g. two
+// separate Telstra accounts — so "delete all occurrences" could remove both.)
 function seriesMembers(bill) {
   if (!bill) return [];
-  const sid = bill.seriesId;
-  const sig = billSignature(bill);
-  return state.bills.filter((b) => (sid && b.seriesId === sid) || billSignature(b) === sig);
+  const sid = bill.seriesId || bill.clientBillId;
+  return state.bills.filter((b) => (b.seriesId || b.clientBillId) === sid);
 }
 
 // Delete just the current instance but keep the bill repeating: roll its due
@@ -1652,10 +1653,13 @@ function skipOccurrence(id) {
 }
 
 // Delete every occurrence of this recurring bill (past, present and future).
+// Stop a recurring bill: delete its current and upcoming (unpaid) occurrences.
+// Paid records in the series stay, so spending history and the forecast's
+// past months are unchanged. A paid record can still be deleted on its own.
 function deleteOccurrences(id) {
   const bill = state.bills.find((b) => b.id === id);
   if (!bill) return;
-  const doomed = seriesMembers(bill);
+  const doomed = seriesMembers(bill).filter((b) => b.status !== "paid");
   if (!doomed.length) { deleteBill(id); return; }
   const ids = new Set(doomed.map((b) => b.id));
   doomed.forEach((b) => {
@@ -1680,18 +1684,22 @@ function openDeleteModal(bill) {
   const seriesBtn = $("#deleteSeriesButton");
   let message;
 
+  const paidCount = members.filter((b) => b.status === "paid" && b.id !== bill.id).length;
+  const paidLabel = `${paidCount} paid record${paidCount === 1 ? "" : "s"}`;
+
   if (isRecurring) {
     state.deleteMode = "recurring";
-    message = `${escapeHtml(bill.biller)} repeats ${escapeHtml(recurLabel)}. Delete just this occurrence and it keeps repeating, or delete every occurrence to stop it for good.`;
+    const keptNote = paidCount ? ` Your ${paidLabel} stay in your history.` : "";
+    message = `${escapeHtml(bill.biller)} repeats ${escapeHtml(recurLabel)}. Delete just this occurrence and it keeps repeating, or stop the bill so it no longer repeats.${keptNote}`;
     oneBtn.textContent = "Delete this occurrence";
     seriesBtn.hidden = false;
-    seriesBtn.textContent = seriesCount > 1 ? `Delete all occurrences (${seriesCount})` : "Delete all occurrences";
-  } else if (seriesCount > 1) {
+    seriesBtn.textContent = paidCount ? `Stop this bill (keeps ${paidLabel})` : "Stop this bill";
+  } else if (bill.status === "paid" && seriesCount > 1) {
+    // A paid record from a recurring bill: deleting it removes only this record.
     state.deleteMode = "single";
-    message = `This is one of ${seriesCount} ${escapeHtml(bill.biller)} bills. Delete just this one, or all of them.`;
-    oneBtn.textContent = "Delete this one";
-    seriesBtn.hidden = false;
-    seriesBtn.textContent = `Delete all (${seriesCount})`;
+    message = `Delete this paid ${escapeHtml(bill.biller)} record from your history? Other ${escapeHtml(bill.biller)} bills aren't affected, and this can't be undone.`;
+    oneBtn.textContent = "Delete this record";
+    seriesBtn.hidden = true;
   } else {
     state.deleteMode = "single";
     message = `Delete ${escapeHtml(bill.biller)}? This removes it from this device and your account, and can't be undone.`;
@@ -1910,7 +1918,7 @@ function setupSettings() {
   $("#rowAccount")?.addEventListener("click", openAccountModal);
   $("#closeAccountButton")?.addEventListener("click", closeAccountModal);
   $("#saveAccountButton")?.addEventListener("click", closeAccountModal);
-  $("#rowLogout")?.addEventListener("click", () => { closeAccountModal(); logout(); });
+  $("#rowLogout")?.addEventListener("click", () => { closeAccountModal(); signOut(); });
   $("#clearBillsButton")?.addEventListener("click", () => {
     if (!confirm("Clear all bills? This removes them from this device and, once synced, your account.")) return;
     state.bills.forEach((b) => {
@@ -2020,6 +2028,7 @@ async function authenticate(mode) {
     if (!response.ok) throw new Error(payload?.error || "Sign in failed.");
     if (!payload?.accessToken) { updateAuthStatus(payload?.message || "Check your email to confirm your account, then log in."); return; }
     setRememberMe($("#authRemember")?.checked !== false);
+    claimLocalData(payload.userId);
     state.auth = payload; saveAuth();
     $("#authPassword").value = "";
     updateAuthGate(); render();
@@ -2053,6 +2062,7 @@ async function createAccount() {
     if (!response.ok) throw new Error(payload?.error || "Sign up failed.");
     if (!payload?.accessToken) { updateAuthStatus(payload?.message || "Check your email to confirm your account, then log in."); toggleSignup(); return; }
     setRememberMe($("#authRemember")?.checked !== false);
+    claimLocalData(payload.userId);
     state.auth = payload; saveAuth();
     updateAuthGate(); render();
     await syncReminderSettings().catch(() => {});
@@ -2126,6 +2136,65 @@ async function updatePassword() {
   } finally {
     $("#saveNewPasswordButton").disabled = false;
   }
+}
+
+// Signing out on purpose: push anything unsynced, ask before discarding what
+// still can't be pushed, then remove this account's data from the device.
+async function signOut() {
+  if (hasSyncConnection() && hasPendingChanges()) {
+    await waitForSyncIdle();
+    await runSync();
+    await waitForSyncIdle();
+  }
+  const pending = state.dirtyBills.length + state.pendingDeletes.length;
+  if (pending && !confirm(`${pending === 1 ? "1 change on this device hasn't" : `${pending} changes on this device haven't`} synced yet and will be lost if you sign out now. Sign out anyway?`)) return;
+  clearLocalData();
+  logout();
+}
+
+function hasPendingChanges() {
+  return state.dirtyBills.length > 0 || state.pendingDeletes.length > 0;
+}
+
+async function waitForSyncIdle(timeoutMs = 10000) {
+  const started = Date.now();
+  while (_syncing && Date.now() - started < timeoutMs) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+}
+
+// Removes every bill, queue and setting this app keeps on the device (the
+// session itself is handled by logout()).
+function clearLocalData() {
+  clearTimeout(_syncTimer);
+  const keys = [];
+  for (let i = 0; i < localStorage.length; i += 1) {
+    const key = localStorage.key(i);
+    if (key && (key.startsWith("cleared:") || key.startsWith("bill-minder:")) && key !== AUTH_KEY && key !== REMEMBER_KEY) keys.push(key);
+  }
+  keys.forEach((key) => localStorage.removeItem(key));
+  state.bills = [];
+  state.tombstones = [];
+  state.dirtyBills = [];
+  state.pendingDeletes = [];
+  state.household = null;
+  state.lastInvite = null;
+  state.sentInvites = [];
+  state.settings = { ...DEFAULT_SETTINGS, appInstanceId: crypto.randomUUID(), syncSecret: crypto.randomUUID() };
+  saveBills(); saveTombstones(); saveSyncQueues(); saveSettings();
+}
+
+// Ties the bills stored on this device to one account. Signing in as someone
+// else clears them first, so one person's bills are never shown to, or synced
+// into, another person's account. adoptUnowned: data from before this check
+// existed is kept only when the device is still signed in (it's that user's).
+function claimLocalData(userId, { adoptUnowned = false } = {}) {
+  if (!userId) return;
+  const owner = localStorage.getItem(OWNER_KEY);
+  if (owner === userId) return;
+  const hasData = state.bills.length > 0 || hasPendingChanges();
+  if (owner || (hasData && !adoptUnowned)) clearLocalData();
+  localStorage.setItem(OWNER_KEY, userId);
 }
 
 function logout() {
@@ -2406,6 +2475,9 @@ async function runSync() {
           body: JSON.stringify({ appInstanceId: state.settings.appInstanceId, bills: dirty })
         });
         if (!res.ok) throw new Error(await res.text());
+        const pushed = await res.json().catch(() => null);
+        // The server refused bills that were deleted elsewhere: drop our copies.
+        applyRemoteDeletions(pushed?.deleted);
       }
       state.dirtyBills = [];
       saveSyncQueues();
@@ -2416,7 +2488,8 @@ async function runSync() {
     const remote = await fetchRemoteBills();
     const remoteSettings = await fetchRemoteSettings();
     if (remoteSettings) applyRemoteSettings(remoteSettings);
-    state.bills = mergeBills(state.bills, remote.map(normalizeBill));
+    applyRemoteDeletions(remote.deleted);
+    state.bills = mergeBills(state.bills, remote.bills.map(normalizeBill), remote);
     state.settings.lastSyncedAt = Date.now();
     saveBills(); saveSettings();
     render();
@@ -2434,12 +2507,30 @@ async function syncSupabase() { await runSync(); }
 async function restoreSupabase() { await runSync(); }
 function pushBillsQuietly() { scheduleSync(); }
 
+// Returns { bills, deleted, complete }: the account's bills, the ids of bills
+// deleted on other devices or by a household partner, and whether the list is
+// the full set (only then may missing bills be treated as gone).
 async function fetchRemoteBills() {
-  const appId = encodeURIComponent(state.settings.appInstanceId);
-  const response = await cloudflareSyncRequest(`/api/bills?appInstanceId=${appId}`);
+  const response = await cloudflareSyncRequest("/api/bills?includeDeleted=1");
   if (!response.ok) throw new Error(await response.text());
   const payload = await response.json();
-  return payload.bills || [];
+  return {
+    bills: payload.bills || [],
+    deleted: Array.isArray(payload.deleted) ? payload.deleted.map(String) : [],
+    complete: payload.complete === true
+  };
+}
+
+// A deletion made elsewhere wins over this device's copy, including any
+// unsynced edit to it.
+function applyRemoteDeletions(ids) {
+  if (!Array.isArray(ids) || !ids.length) return;
+  const gone = new Set(ids.map(String));
+  const before = state.bills.length;
+  state.bills = state.bills.filter((b) => !gone.has(String(b.clientBillId || b.id)));
+  state.dirtyBills = state.dirtyBills.filter((id) => !gone.has(String(id)));
+  if (state.bills.length !== before) saveBills();
+  saveSyncQueues();
 }
 
 async function syncReminderSettings() {
@@ -2498,14 +2589,17 @@ function applyRemoteSettings(settings) {
   updateEmailReminderHint();
 }
 
-function mergeBills(localBills, remoteBills) {
+function mergeBills(localBills, remoteBills, remoteInfo = {}) {
   const dead = tombstonedIds();
+  const remoteDeleted = new Set((remoteInfo.deleted || []).map(String));
+  const remoteKeys = new Set(remoteBills.map((b) => String(b.clientBillId || b.id)));
   const dirty = new Set(state.dirtyBills.map(String));
   const byKey = new Map(); // key -> { bill, fromLocal }
 
   const put = (bill, fromLocal) => {
     const key = String(bill.clientBillId || bill.id);
     if (dead.has(key)) return; // deleted on this device; don't resurrect
+    if (remoteDeleted.has(key)) return; // deleted on another device or by a partner
     const norm = normalizeBill(bill);
     const cur = byKey.get(key);
     if (!cur) { byKey.set(key, { bill: norm, fromLocal }); return; }
@@ -2519,7 +2613,15 @@ function mergeBills(localBills, remoteBills) {
   };
 
   remoteBills.forEach((b) => put(b, false));
-  localBills.forEach((b) => put(b, true));
+  localBills.forEach((b) => {
+    const key = String(b.clientBillId || b.id);
+    // Gone from the server: this copy synced before (it has a remoteId), has no
+    // unsynced edit, and the server's list is complete — so it was deleted
+    // elsewhere or is no longer shared with this account (e.g. after leaving a
+    // household). Drop it rather than keep a ghost.
+    if (remoteInfo.complete && b.remoteId && !dirty.has(key) && !remoteKeys.has(key)) return;
+    put(b, true);
+  });
   return Array.from(byKey.values()).map((e) => e.bill);
 }
 

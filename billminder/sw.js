@@ -1,11 +1,11 @@
 // Cleared service worker — network-first so deploys always serve fresh files.
 // Falls back to cache only when offline. Bumping CACHE_NAME drops old caches.
-const CACHE_NAME = "cleared-v22";
+const CACHE_NAME = "cleared-v23";
 const PRECACHE = [
   "./",
   "./index.html",
   "./styles.css?v=cleared-14",
-  "./app.js?v=cleared-19",
+  "./app.js?v=cleared-20",
   "./manifest.webmanifest",
   "./icons/icon.svg"
 ];

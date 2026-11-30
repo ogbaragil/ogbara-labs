@@ -45,7 +45,7 @@
 - ✓ Detailed logging for debugging
 
 **How to debug:**
-After the cron runs at 7:50 PM, check your Cloudflare Workers logs:
+After the daily cron run (22:00 UTC — 9:00am Sydney time in daylight saving, 8:00am in winter), check your Cloudflare Workers logs:
 1. Go to Workers & Pages → billminder → View Events
 2. Look for `[Reminders]` log entries showing:
    - How many users have reminders enabled
@@ -75,7 +75,7 @@ For email reminders to work, you need:
 - ✓ `SUPABASE_URL` (or `VITE_SUPABASE_URL`) configured
 - ✓ `RESEND_API_KEY` (Cloudflare Worker secret)
 - ✓ `RESEND_FROM_EMAIL` optional (defaults to "Cleared <onboarding@resend.dev>")
-- ✓ Cron trigger configured: `50 19 * * *` (already set in your screenshot)
+- ✓ Cron trigger configured: `0 22 * * *` (confirmed on the live Worker, 30 Nov 2026)
 
 ---
 
@@ -100,7 +100,7 @@ No schema changes needed. No database migrations needed.
 - [ ] Set "Email reminders: On" in your account settings
 - [ ] Set "Reminder lead days: 1"
 - [ ] Add a bill due tomorrow
-- [ ] Wait for cron at 7:50 PM (or trigger manually above)
+- [ ] Wait for the 22:00 UTC cron run (or trigger manually above)
 - [ ] Check your email for the reminder
 - [ ] Check Cloudflare Workers logs for `[Reminders]` entries
 

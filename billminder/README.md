@@ -81,7 +81,7 @@ Optional Worker secret:
 
 - `RESEND_ALLOWED_TO`
 
-The Worker cron is set to `0 18 * * *`, which runs daily at 18:00 UTC. It checks each user's saved timezone and reminder lead time, sends due reminder emails, and marks each bill as reminded so duplicate emails are avoided.
+The Worker (`billminder-ogbaralabs`) runs daily on the cron `0 22 * * *`: 22:00 UTC, which is 9:00am Sydney time during daylight saving and 8:00am in winter. Deploy it with `npx wrangler deploy -c wrangler.reminders.toml`; the file keeps the dashboard's plain variables (`keep_vars = true`). It checks each user's saved timezone and reminder lead time, sends due reminder emails, and marks each bill as reminded so duplicate emails are avoided.
 
 ## Extraction note
 
@@ -91,7 +91,7 @@ AI extraction is now the only extraction path — there is no browser-side PDF.j
 
 When you attach a PDF or photo to a bill, Cleared uploads it to a private `bill-documents` bucket in Supabase Storage via `functions/api/documents.js`. While the bill is unpaid, a "View scanned document" button on the bill's detail sheet fetches a short-lived signed URL and shows it. The moment the bill is marked paid — including via the recurring-bill auto-advance — the stored file is deleted. Deleting a bill (or clearing all bills) also removes its stored document. As a safety net, `functions/api/bills.js` also purges any document for a bill it receives marked as paid or deleted, in case the direct delete call never reached the server (e.g. the app was closed offline).
 
-Documents are scoped the same way bills are: by household, or by signed-in user. A signed-in session is required. The server never trusts a path the client sends; it always recomputes the storage path itself from the caller's identity, so a request can only ever reach its own scope's documents. The upload/view/delete endpoints use the `SUPABASE_SERVICE_ROLE_KEY` secret (already required for household sharing) — the browser never receives it. Since document storage runs through the hosted Cloudflare Function, it's unavailable when running purely locally without that backend.
+Each scan is stored at a fixed path, `users/<bill author id>/<client bill id>`, so joining or leaving a household doesn't strand it. Access is checked against the bill row the caller can see. Older scans (stored under a household, user or device id) are moved to the fixed path the first time they're viewed; `scripts/migrate-document-paths.mjs` moves the rest in one go (dry run by default). A signed-in session is required. The server never trusts a path the client sends; it always recomputes the storage path itself from the caller's identity, so a request can only ever reach its own scope's documents. The upload/view/delete endpoints use the `SUPABASE_SERVICE_ROLE_KEY` secret (already required for household sharing) — the browser never receives it. Since document storage runs through the hosted Cloudflare Function, it's unavailable when running purely locally without that backend.
 
 Create the storage bucket once, from the Supabase SQL editor:
 
@@ -103,3 +103,12 @@ on conflict (id) do nothing;
 
 No storage RLS policies are needed on this bucket — all access goes through the Pages Function using the service-role key, which bypasses RLS, with authorization enforced in the function itself.
 
+
+
+## Deletes and household moves
+
+Deleting a bill removes its row and writes a deletion record (`bill_deletions`) in one transaction (`delete_bills()` in `supabase/schema.sql`). Other devices and the household partner read those records on their next sync and drop their copy, and the server refuses to re-create a deleted bill from a stale device. Clients also drop any bill that synced before but is missing from the server's complete list, for example after leaving a household. Accepting an invite and leaving a household each run as a single transaction (`accept_household_invite()`, `leave_household()`).
+
+"Stop this bill" on a recurring bill deletes its current and upcoming occurrences, matched by series id only; paid records stay in the history and can be deleted one at a time.
+
+Signing out removes this account's bills, queues and settings from the device; unsynced changes are pushed first, and the app asks before discarding any it can't push. If someone else signs in on the same device, anything left from the previous account is cleared first.

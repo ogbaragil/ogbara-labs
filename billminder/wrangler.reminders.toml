@@ -1,6 +1,14 @@
-name = "bill-minder-reminders"
+# Reminder Worker. Deploy with: npx wrangler deploy -c wrangler.reminders.toml
+# name must match the live Worker, or wrangler creates a second Worker instead.
+name = "billminder-ogbaralabs"
 main = "worker/reminder-worker.js"
 compatibility_date = "2026-05-24"
 
+# RESEND_FROM_EMAIL and VITE_SUPABASE_URL are plain variables set in the
+# Cloudflare dashboard. Without this, a deploy from this file would delete them.
+# (Secrets are always kept.)
+keep_vars = true
+
 [triggers]
-crons = ["0 18 * * *"]
+# 22:00 UTC daily = 9:00am Sydney in daylight saving (AEDT), 8:00am in winter (AEST).
+crons = ["0 22 * * *"]
