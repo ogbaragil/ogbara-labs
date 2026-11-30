@@ -540,6 +540,9 @@ textarea { resize: vertical; }
 .doc-viewer-body p.muted { padding: 24px; text-align: center; margin: 0; }
 .doc-viewer-img { width: 100%; display: block; border-radius: 12px; }
 .doc-viewer-frame { width: 100%; height: 60vh; border: 0; border-radius: 12px; background: #fff; }
+.doc-viewer-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding: 10px 2px 2px; }
+.doc-viewer-actions .btn { min-height: 40px; display: inline-flex; align-items: center; text-decoration: none; }
+.doc-viewer-retry { text-align: center; margin: 0 0 20px; }
 
 /* ---------- settings (More) ---------- */
 .settings-panel h3 { font-size: 16px; margin-bottom: 10px; }

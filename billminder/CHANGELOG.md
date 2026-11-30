@@ -2,6 +2,12 @@
 
 All dates are 2026 (Australia/Sydney).
 
+## Hotfix — scanned PDFs in the viewer (30 Nov)
+- Scanned PDFs didn't display in Chrome (grey box with a broken-page icon, or "This content is blocked"): the viewer framed the file straight from Supabase Storage, whose responses forbid framing. Scans now come through Cleared's own server and are shown from a local copy, with Open full screen and Download buttons.
+- PDF vs photo is now decided from the file itself, not the file name, so a PDF with a missing or odd name no longer shows as a broken image.
+- Clear messages for a scan that's been deleted (bill paid), offline, or a temporary failure (with Try again).
+- Page security policy: local copies allowed in the viewer; the Supabase host is no longer allowed in frames or images.
+
 ## Phase 5a — UI polish (30 Nov)
 - Dark mode, with a Theme setting (Match my phone / Light / Dark) and no white flash on opening.
 - Search and filters on the Bills screen: search by biller, notes, reference or category; filter by category and by how a bill is paid.
