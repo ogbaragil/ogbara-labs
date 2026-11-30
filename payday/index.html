@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Payday Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f6f3ee; --card:#fffdf9; --ink:#1d1b18; --muted:#7a736a; --line:#e7e1d8; --soft:#efe9e0;
+  --accent:#2f5d50; --accent-ink:#fff; --warn:#b5462f;
+  --c-bills:#2f5d50; --c-living:#7fa392; --c-savings:#c08a3e; --c-lifestyle:#a2667a; --c-free:#d9d2c6;
+  --r:16px;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#151412; --card:#1e1c19; --ink:#f1ece4; --muted:#9a9187; --line:#2f2c28; --soft:#27241f;
+    --accent:#7fb8a4; --accent-ink:#10201a; --warn:#e2856f;
+    --c-bills:#7fb8a4; --c-living:#4d7c6b; --c-savings:#d6a55c; --c-lifestyle:#c48aa0; --c-free:#3a3631;
+  }
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.4;-webkit-font-smoothing:antialiased;padding-bottom:40px}
+.wrap{max-width:560px;margin:0 auto;padding:20px 16px}
+.serif{font-family:Fraunces,Georgia,serif;font-variant-numeric:tabular-nums}
+header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+header h1{font-family:Fraunces,serif;font-weight:600;font-size:26px;letter-spacing:-.01em}
+header .date{color:var(--muted);font-size:13px}
+.tabs{display:flex;gap:18px;margin:6px 0 14px;border-bottom:1px solid var(--line)}
+.tabs button{border:0;background:none;font:600 14px Inter,sans-serif;color:var(--muted);padding:8px 0 10px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button.on{color:var(--ink);border-color:var(--ink)}
+.tabs .count{font-weight:500;color:var(--muted);font-size:12px;margin-left:4px}
+.view{display:none}.view.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:14px}
+.cap{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.payrow{display:flex;align-items:center;gap:6px;margin:6px 0 4px;border-bottom:1.5px solid var(--line);padding-bottom:6px}
+.payrow span{font-family:Fraunces,serif;font-size:30px;color:var(--muted)}
+.payrow input{font-family:Fraunces,serif;font-size:38px;border:0;background:none;color:var(--ink);width:100%;outline:none;font-variant-numeric:tabular-nums;margin:0;padding:0}
+.seg{display:flex;background:var(--soft);border-radius:10px;padding:3px;gap:2px}
+.seg button{flex:1;border:0;background:none;padding:8px 4px;border-radius:8px;font:500 13px Inter,sans-serif;color:var(--muted);cursor:pointer}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.row2{display:flex;gap:10px;margin-top:12px}
+.row2 > div{flex:1;min-width:0}
+input[type=date],input[type=text],select,textarea{width:100%;font:15px Inter,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);margin-top:4px;outline:none}
+textarea{font:12px ui-monospace,monospace;min-height:140px;resize:vertical}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+.hero{text-align:center;padding:22px 18px}
+.hero .big{font-size:46px;font-weight:600;letter-spacing:-.02em;margin:4px 0 2px}
+.neg{color:var(--warn)}
+.hero .sub{color:var(--muted);font-size:14px}
+.hero .sub b{color:var(--ink);font-weight:600}
+.bar{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:18px 0 12px;background:var(--c-free)}
+.bar.thin{height:6px;margin:8px 0 0;border-radius:3px}
+.bar div{height:100%;transition:width .35s ease}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;text-align:left}
+.legend div{display:flex;align-items:center;gap:8px;font-size:13px}
+.legend i{width:9px;height:9px;border-radius:3px;flex:none}
+.legend .v{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:500}
+.warn{background:color-mix(in srgb,var(--warn) 12%,transparent);color:var(--warn);border-radius:10px;padding:10px 12px;font-size:13px;margin-top:14px;text-align:left;display:none}
+.sec-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px}
+.sec-h h2{font-family:Fraunces,serif;font-size:19px;font-weight:600}
+.tick{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line);cursor:pointer;user-select:none}
+.tick:first-child{border-top:0}
+.box{width:22px;height:22px;border-radius:7px;border:1.5px solid var(--line);flex:none;display:grid;place-items:center;transition:.15s;background:var(--card)}
+.on-box .box,.tick.done .box{background:var(--accent);border-color:var(--accent)}
+.on-box .box::after,.tick.done .box::after{content:"";width:6px;height:11px;border:solid var(--accent-ink);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.tick.done .nm{text-decoration:line-through;color:var(--muted)}
+.tick .nm{flex:1}
+small{color:var(--muted);font-size:12px}
+.tick .nm small{display:block}
+.amt{font-variant-numeric:tabular-nums;font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}
+.group-h{display:flex;align-items:center;gap:8px;margin:14px 0 2px;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
+.group-h:first-child{margin-top:0}
+.group-h .v{margin-left:auto;font-variant-numeric:tabular-nums}
+.item{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.item:last-child{border-bottom:0}
+.item .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chips-h{margin-top:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{border:1px dashed var(--line);background:none;color:var(--muted);border-radius:20px;padding:6px 11px;font:500 12.5px Inter,sans-serif;cursor:pointer}
+.chip.past{border-style:solid;color:var(--ink)}
+.chip.past b{font-weight:500;color:var(--muted);margin-left:3px}
+.btn{border:0;border-radius:10px;padding:10px 14px;font:600 14px Inter,sans-serif;cursor:pointer;background:var(--soft);color:var(--ink)}
+.btn.pri{background:var(--accent);color:var(--accent-ink)}
+.btn.sm{padding:7px 12px;font-size:13px}
+.btn.ghost{background:none;color:var(--muted);padding:6px 8px;font-weight:500;font-size:13px}
+.btn.danger{background:none;color:var(--warn)}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.actions .btn{flex:1}
+.empty{color:var(--muted);font-size:14px;text-align:center;padding:14px 0 4px}
+.bench{display:grid;gap:10px;margin-top:4px}
+.bench .b{display:grid;grid-template-columns:70px 1fr 82px;align-items:center;gap:10px;font-size:13px}
+.track{height:8px;background:var(--soft);border-radius:4px;position:relative}
+.track .fill{height:100%;border-radius:4px;transition:width .35s}
+.track .mark{position:absolute;top:-3px;width:2px;height:14px;background:var(--ink);opacity:.5;border-radius:1px}
+.bench .p{text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:12px;color:var(--muted);margin-top:10px}
+/* history */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats div{background:var(--soft);border-radius:12px;padding:10px 6px}
+.stats .serif{font-size:19px;font-weight:600;display:block;margin-top:2px}
+.hrow{padding:13px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.hrow:last-child{border-bottom:0}
+.hrow .top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.hrow .top b{font-weight:600}
+.badge{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;background:var(--accent);color:var(--accent-ink);border-radius:5px;padding:2px 6px;margin-left:6px;vertical-align:2px}
+/* sheets */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:.2s;z-index:10}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;background:var(--card);border-radius:20px 20px 0 0;padding:20px 18px 26px;transform:translateY(105%);transition:.25s ease;z-index:11;border:1px solid var(--line);max-height:88vh;overflow-y:auto}
+body.sheet-open .scrim{opacity:1;pointer-events:auto}
+.sheet.open{transform:none}
+.sheet h3{font-family:Fraunces,serif;font-size:20px;margin-bottom:12px}
+.sheet .f{margin-bottom:12px}
+.pick{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.pick .nm{flex:1;min-width:0;cursor:pointer;user-select:none}
+.pick .nm small{display:block}
+.pick input{width:96px;margin:0;padding:7px 9px;text-align:right;font-variant-numeric:tabular-nums}
+.pick .box{cursor:pointer}
+.pick.off .nm,.pick.off input{opacity:.45}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(90px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:13px;transition:.25s;z-index:20;white-space:nowrap}
+.toast.show{transform:translateX(-50%)}
+.confirm{display:none;gap:8px;align-items:center;justify-content:center;font-size:13px;margin-top:10px;color:var(--warn)}
+.confirm.show{display:flex}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>Payday</h1><span class="date" id="today"></span></header>
+  <nav class="tabs">
+    <button data-tab="now" class="on">This pay</button>
+    <button data-tab="hist">History<span class="count" id="histCount"></span></button>
+  </nav>
+
+  <!-- THIS PAY -->
+  <div class="view on" id="v-now">
+    <section class="card">
+      <label class="cap" for="pay">Take-home this pay</label>
+      <div class="payrow"><span>$</span><input id="pay" inputmode="decimal" placeholder="0.00" autocomplete="off"></div>
+      <div class="row2">
+        <div><label class="cap" for="paidOn">Paid on</label><input type="date" id="paidOn"></div>
+        <div><label class="cap" for="nextPay">Next payday</label><input type="date" id="nextPay"></div>
+      </div>
+      <div class="row2">
+        <div><label class="cap" for="buffer">Buffer to keep</label><input id="buffer" inputmode="decimal" placeholder="$0" type="text"></div>
+        <div><div class="cap">Pay cycle</div>
+          <select id="freq" aria-label="Pay cycle"><option value="weekly">Weekly</option><option value="fortnightly">Fortnightly</option><option value="monthly">Monthly</option></select></div>
+      </div>
+    </section>
+
+    <section class="card hero">
+      <div class="cap">Free to spend this pay</div>
+      <div class="big serif" id="free">$0</div>
+      <div class="sub" id="daily">Add your pay to get started</div>
+      <div class="bar" id="bar"></div>
+      <div class="legend" id="legend"></div>
+      <div class="warn" id="warn"></div>
+    </section>
+
+    <section class="card">
+      <div class="sec-h"><h2>Expenses this pay</h2><button class="btn pri sm" id="addBtn">+ Add</button></div>
+      <div id="list"></div>
+      <div id="chipWrap"></div>
+    </section>
+
+    <section class="card">
+      <div class="sec-h"><h2>Payday transfers</h2><span class="cap" id="progress"></span></div>
+      <div id="transfers"></div>
+    </section>
+
+    <section class="card">
+      <div class="sec-h"><h2>50 / 30 / 20 check</h2></div>
+      <div class="bench" id="bench"></div>
+      <p class="note">Needs = Bills + Living · Wants = Lifestyle + what's left · tick = target</p>
+    </section>
+
+    <div class="actions">
+      <button class="btn" id="saveBtn">Save to history</button>
+      <button class="btn pri" id="newPayBtn">Start new payday</button>
+    </div>
+    <div class="actions" style="margin-top:8px"><button class="btn ghost" id="copyBtn">Copy summary</button></div>
+  </div>
+
+  <!-- HISTORY -->
+  <div class="view" id="v-hist">
+    <section class="card" id="statsCard"></section>
+    <section class="card"><div class="sec-h"><h2>Pay periods</h2></div><div id="histList"></div></section>
+    <div class="actions">
+      <button class="btn" id="backupBtn">Back up / restore</button>
+    </div>
+    <div style="text-align:center;margin-top:10px">
+      <button class="btn ghost" id="clearBtn">Clear everything</button>
+      <div class="confirm" id="clearConfirm">Delete all data, including history?
+        <button class="btn danger" id="clearYes">Delete</button><button class="btn ghost" id="clearNo">Cancel</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+
+<!-- expense editor -->
+<div class="sheet" id="sh-exp" role="dialog" aria-modal="true">
+  <h3 id="expTitle">Add expense</h3>
+  <div class="f"><label class="cap" for="fName">Name</label><input type="text" id="fName" placeholder="e.g. Rent" list="nameList"><datalist id="nameList"></datalist></div>
+  <div class="f"><label class="cap" for="fAmt">Amount this pay</label><input type="text" inputmode="decimal" id="fAmt" placeholder="$0.00"></div>
+  <div class="cap" style="margin-bottom:6px">Category</div>
+  <div class="seg" id="catSeg" style="margin-bottom:16px">
+    <button data-v="bills">Bills</button><button data-v="living">Living</button><button data-v="savings">Savings</button><button data-v="lifestyle">Lifestyle</button>
+  </div>
+  <div class="actions">
+    <button class="btn danger" id="delBtn" style="flex:0">Delete</button>
+    <button class="btn" data-close>Cancel</button>
+    <button class="btn pri" id="expSave">Save</button>
+  </div>
+</div>
+
+<!-- new payday -->
+<div class="sheet" id="sh-new" role="dialog" aria-modal="true">
+  <h3>Start new payday</h3>
+  <p class="note" style="margin:-6px 0 12px">The current pay is saved to History first.</p>
+  <label class="cap" for="nPay">Take-home this pay</label>
+  <div class="payrow"><span>$</span><input id="nPay" inputmode="decimal" placeholder="0.00"></div>
+  <div class="row2" style="margin-bottom:14px">
+    <div><label class="cap" for="nPaid">Paid on</label><input type="date" id="nPaid"></div>
+    <div><label class="cap" for="nNext">Next payday</label><input type="date" id="nNext"></div>
+  </div>
+  <div class="sec-h" style="margin-bottom:2px"><span class="cap">Bring across expenses</span>
+    <span><button class="btn ghost" id="pickAll">All</button><button class="btn ghost" id="pickNone">None</button></span></div>
+  <div id="pickList"></div>
+  <div class="note" id="pickTotal"></div>
+  <div class="actions" style="margin-top:14px">
+    <button class="btn" data-close>Cancel</button>
+    <button class="btn pri" id="newGo">Start payday</button>
+  </div>
+</div>
+
+<!-- history detail -->
+<div class="sheet" id="sh-hist" role="dialog" aria-modal="true">
+  <div id="histDetail"></div>
+  <div class="actions" style="margin-top:16px">
+    <button class="btn danger" id="hDel" style="flex:0">Delete</button>
+    <button class="btn" id="hCopy">Copy</button>
+    <button class="btn pri" data-close>Close</button>
+  </div>
+  <div class="confirm" id="hDelConfirm">Delete this pay period?
+    <button class="btn danger" id="hDelYes">Delete</button><button class="btn ghost" id="hDelNo">Cancel</button></div>
+</div>
+
+<!-- backup -->
+<div class="sheet" id="sh-backup" role="dialog" aria-modal="true">
+  <h3>Back up / restore</h3>
+  <p class="note" style="margin:-6px 0 10px">Data is stored in this browser only. Copy the backup somewhere safe (Notes, email) — paste it here to restore on any device.</p>
+  <textarea id="backupText" spellcheck="false"></textarea>
+  <div class="actions" style="margin-top:12px">
+    <button class="btn" id="bCopy">Copy backup</button>
+    <button class="btn pri" id="bRestore">Restore from text</button>
+  </div>
+  <div class="actions" style="margin-top:8px"><button class="btn ghost" data-close>Close</button></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const CATS={bills:'Bills',living:'Living',savings:'Savings',lifestyle:'Lifestyle'};
+const PRESETS=[['Rent','bills'],['Mortgage','bills'],['Electricity','bills'],['Gas','bills'],['Water','bills'],['Internet','bills'],['Phone','bills'],['Insurance','bills'],['Childcare','bills'],['Groceries','living'],['Fuel','living'],['Transport','living'],['Emergency fund','savings'],['Holiday','savings'],['Investing','savings'],['Subscriptions','lifestyle'],['Eating out','lifestyle']];
+const KEY='payday-v2';
+
+const $=id=>document.getElementById(id);
+const fmt=(n,dp=2)=>{const s=new Intl.NumberFormat('en-AU',{style:'currency',currency:'AUD',minimumFractionDigits:dp,maximumFractionDigits:dp}).format(Math.abs(n||0));return (n<0?'−':'')+s};
+const num=s=>{const v=parseFloat(String(s??'').replace(/[^0-9.\-]/g,''));return isFinite(v)?v:0};
+const iso=d=>{const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4);return z.toISOString().slice(0,10)};
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const dshort=s=>s?new Date(s+'T00:00:00').toLocaleDateString('en-AU',{day:'numeric',month:'short'}):'';
+const dlong=s=>s?new Date(s+'T00:00:00').toLocaleDateString('en-AU',{day:'numeric',month:'short',year:'numeric'}):'';
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+function addCycle(ds,freq,dir=1){const d=new Date(ds+'T00:00:00');if(freq==='weekly')d.setDate(d.getDate()+7*dir);else if(freq==='fortnightly')d.setDate(d.getDate()+14*dir);else d.setMonth(d.getMonth()+dir);return iso(d)}
+
+/* ---------- state ---------- */
+let S;
+function newPeriod(o={}){const paidOn=o.paidOn||iso(today());return{id:uid(),paidOn,nextPay:o.nextPay||addCycle(paidOn,o.freq||'fortnightly'),pay:o.pay||'',buffer:o.buffer||'',items:o.items||[],done:{}}}
+function defaults(){return{freq:'fortnightly',cur:newPeriod(),history:[]}}
+function load(){
+  try{
+    const raw=localStorage.getItem(KEY);
+    if(raw){S=Object.assign(defaults(),JSON.parse(raw));return}
+    const v1=localStorage.getItem('payday-v1');               // migrate earlier version
+    if(v1){const o=JSON.parse(v1),PY={weekly:52,fortnightly:26,monthly:12,quarterly:4,yearly:1};S=defaults();S.freq=o.freq||'fortnightly';
+      S.cur.pay=o.pay||'';S.cur.buffer=o.buffer||'';S.cur.nextPay=o.nextPay||S.cur.nextPay;
+      S.cur.items=(o.items||[]).map(i=>({id:i.id||uid(),name:i.name,cat:i.cat,amt:String(i.freq==='once'?num(i.amt):Math.round(num(i.amt)*PY[i.freq]/PY[S.freq]*100)/100)}));return}
+  }catch(e){}
+  S=defaults();
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+function calc(p){
+  const pay=num(p.pay),buffer=num(p.buffer),t={bills:0,living:0,savings:0,lifestyle:0};
+  p.items.forEach(i=>t[i.cat]+=num(i.amt));
+  const committed=t.bills+t.living+t.savings+t.lifestyle,free=pay-committed-buffer;
+  const start=p===S.cur?today():new Date(p.paidOn+'T00:00:00');
+  const days=Math.max(1,Math.round((new Date(p.nextPay+'T00:00:00')-start)/864e5)||1);
+  return{pay,buffer,t,committed,free,days};
+}
+/* every expense name ever used → latest amount + category */
+function library(){
+  const m=new Map();
+  [...S.history].sort((a,b)=>a.paidOn<b.paidOn?-1:1).concat([S.cur]).forEach(p=>p.items.forEach(i=>m.set(i.name.trim().toLowerCase(),{name:i.name,cat:i.cat,amt:i.amt,when:p.paidOn})));
+  return m;
+}
+
+/* ---------- render: this pay ---------- */
+function render(){
+  const P=S.cur,c=calc(P);
+  if(document.activeElement!==$('pay'))$('pay').value=P.pay;
+  if(document.activeElement!==$('buffer'))$('buffer').value=P.buffer;
+  $('paidOn').value=P.paidOn;$('nextPay').value=P.nextPay;$('freq').value=S.freq;
+
+  $('free').textContent=fmt(c.free,0);$('free').classList.toggle('neg',c.free<0);
+  $('daily').innerHTML=!c.pay?'Add your pay to get started':c.free<0?`Over by <b>${fmt(-c.free)}</b> — trim something below`:
+    `≈ <b>${fmt(c.free/c.days)}</b> a day for ${c.days} day${c.days>1?'s':''} · until ${dshort(P.nextPay)}`;
+  $('bar').innerHTML=barHTML(c);
+  const segs=[['bills',c.t.bills],['living',c.t.living],['savings',c.t.savings+c.buffer],['lifestyle',c.t.lifestyle]];
+  $('legend').innerHTML=segs.map(([k,v])=>`<div><i style="background:var(--c-${k})"></i>${CATS[k]}${k==='savings'&&c.buffer?' + buffer':''}<span class="v">${fmt(v,0)}</span></div>`).join('');
+  const w=$('warn');w.style.display=c.pay&&c.free<0?'block':'none';
+  w.textContent=`This pay needs ${fmt(c.committed+c.buffer)} but you received ${fmt(c.pay)}.`;
+
+  // expenses
+  $('list').innerHTML=P.items.length?Object.keys(CATS).map(k=>{
+    const its=P.items.filter(i=>i.cat===k);if(!its.length)return'';
+    return `<div class="group-h"><span class="dot" style="background:var(--c-${k})"></span>${CATS[k]}<span class="v">${fmt(c.t[k])}</span></div>`+
+      its.map(i=>`<div class="item" data-id="${i.id}"><div class="nm">${esc(i.name)}</div><span class="amt">${fmt(num(i.amt))}</span></div>`).join('')}).join('')
+    :'<div class="empty">No expenses yet. Tap a suggestion below or + Add.</div>';
+
+  // suggestion chips: past expenses first, then presets
+  const lib=library(),have=new Set(P.items.map(i=>i.name.trim().toLowerCase()));
+  const past=[...lib.values()].filter(x=>!have.has(x.name.trim().toLowerCase())).sort((a,b)=>a.when<b.when?1:-1);
+  const pre=PRESETS.filter(p=>!have.has(p[0].toLowerCase())&&!lib.has(p[0].toLowerCase())).slice(0,past.length?6:12);
+  $('chipWrap').innerHTML=(past.length?`<div class="cap chips-h">From previous pays</div><div class="chips">${past.map(x=>`<button class="chip past" data-lib="${esc(x.name)}">+ ${esc(x.name)}<b>${fmt(num(x.amt),0)}</b></button>`).join('')}</div>`:'')+
+    (pre.length?`<div class="cap chips-h">Suggestions</div><div class="chips">${pre.map(p=>`<button class="chip" data-pre="${PRESETS.indexOf(p)}">+ ${p[0]}</button>`).join('')}</div>`:'');
+  $('nameList').innerHTML=[...lib.values()].map(x=>`<option value="${esc(x.name)}">`).join('');
+
+  // transfers
+  const tr=Object.keys(CATS).map(k=>[k,k==='savings'?c.t[k]+c.buffer:c.t[k]]).filter(([,v])=>v>0);
+  $('transfers').innerHTML=tr.length?tr.map(([k,v])=>{const n=P.items.filter(i=>i.cat===k).length;
+      return `<div class="tick ${P.done[k]?'done':''}" data-k="${k}"><div class="box"></div><span class="dot" style="background:var(--c-${k})"></span><div class="nm">Move to ${CATS[k]}<small>${n} item${n!==1?'s':''}${k==='savings'&&c.buffer?' + buffer':''}</small></div><span class="amt">${fmt(Math.ceil(v))}</span></div>`}).join('')+
+      (c.free>0?`<div class="tick" style="cursor:default"><div class="box" style="border-style:dashed"></div><span class="dot" style="background:var(--c-free)"></span><div class="nm">Stays in everyday<small>Free to spend</small></div><span class="amt">${fmt(Math.floor(c.free))}</span></div>`:'')
+    :'<div class="empty">Add expenses to see what to move.</div>';
+  const dn=tr.filter(([k])=>P.done[k]).length;$('progress').textContent=tr.length?`${dn} of ${tr.length} done`:'';
+
+  // 50/30/20
+  const needs=c.t.bills+c.t.living,wants=c.t.lifestyle+Math.max(0,c.free),sav=c.t.savings+c.buffer;
+  $('bench').innerHTML=[['Needs',needs,50,'bills'],['Wants',wants,30,'lifestyle'],['Savings',sav,20,'savings']].map(([l,v,tg,k])=>{const p=c.pay?v/c.pay*100:0;
+    return `<div class="b"><span>${l}</span><div class="track"><div class="fill" style="width:${Math.min(100,p)}%;background:var(--c-${k})"></div><div class="mark" style="left:${tg}%"></div></div><span class="p">${p.toFixed(0)}% <small>/ ${tg}%</small></span></div>`}).join('');
+
+  renderHistory();
+}
+function barHTML(c){const base=Math.max(c.pay,c.committed+c.buffer)||1;
+  return [['bills',c.t.bills],['living',c.t.living],['savings',c.t.savings+c.buffer],['lifestyle',c.t.lifestyle]].map(([k,v])=>`<div style="width:${v/base*100}%;background:var(--c-${k})"></div>`).join('')}
+
+/* ---------- render: history ---------- */
+function renderHistory(){
+  const H=[...S.history].sort((a,b)=>a.paidOn<b.paidOn?1:-1);
+  $('histCount').textContent=H.length?`(${H.length})`:'';
+  if(!H.length){$('statsCard').innerHTML='<div class="empty">No saved pays yet.<br>Tap <b>Save to history</b> or <b>Start new payday</b> to keep a record.</div>';$('histList').innerHTML='<div class="empty">Nothing here yet.</div>';return}
+  const cs=H.map(calc),avg=f=>cs.reduce((s,c)=>s+f(c),0)/cs.length;
+  const sr=avg(c=>c.pay?(c.t.savings+c.buffer)/c.pay*100:0);
+  $('statsCard').innerHTML=`<div class="sec-h"><h2>Across ${H.length} pay${H.length>1?'s':''}</h2></div><div class="stats">
+    <div><span class="cap">Avg pay</span><span class="serif">${fmt(avg(c=>c.pay),0)}</span></div>
+    <div><span class="cap">Avg left</span><span class="serif ${avg(c=>c.free)<0?'neg':''}">${fmt(avg(c=>c.free),0)}</span></div>
+    <div><span class="cap">Saved</span><span class="serif">${sr.toFixed(0)}%</span></div></div>
+    <p class="note">Total saved: <b>${fmt(cs.reduce((s,c)=>s+c.t.savings+c.buffer,0),0)}</b> · Total bills: <b>${fmt(cs.reduce((s,c)=>s+c.t.bills,0),0)}</b></p>`;
+  $('histList').innerHTML=H.map((p,i)=>{const c=cs[i];
+    return `<div class="hrow" data-h="${p.id}"><div class="top"><span><b>${dlong(p.paidOn)}</b>${p.id===S.cur.id?'<span class="badge">current</span>':''}</span><span class="amt">${fmt(c.pay,0)}</span></div>
+      <div class="top"><small>${p.items.length} expense${p.items.length!==1?'s':''} · to ${dshort(p.nextPay)}</small><small class="${c.free<0?'neg':''}">${fmt(c.free,0)} left</small></div>
+      <div class="bar thin">${barHTML(c)}</div></div>`}).join('');
+}
+
+/* ---------- this-pay inputs ---------- */
+$('pay').addEventListener('input',e=>{S.cur.pay=e.target.value;save();render()});
+$('buffer').addEventListener('input',e=>{S.cur.buffer=e.target.value;save();render()});
+$('paidOn').addEventListener('change',e=>{if(e.target.value){S.cur.paidOn=e.target.value;save();render()}});
+$('nextPay').addEventListener('change',e=>{if(e.target.value){S.cur.nextPay=e.target.value;save();render()}});
+$('freq').addEventListener('change',e=>{S.freq=e.target.value;save();render()});
+$('transfers').addEventListener('click',e=>{const t=e.target.closest('.tick[data-k]');if(!t)return;S.cur.done[t.dataset.k]=!S.cur.done[t.dataset.k];save();render()});
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.tab));window.scrollTo(0,0)});
+
+/* ---------- sheets ---------- */
+let openSheetEl=null;
+function openSheet(id){closeSheet();openSheetEl=$(id);openSheetEl.classList.add('open');document.body.classList.add('sheet-open')}
+function closeSheet(){if(openSheetEl)openSheetEl.classList.remove('open');openSheetEl=null;document.body.classList.remove('sheet-open');document.querySelectorAll('.confirm').forEach(c=>c.classList.remove('show'))}
+$('scrim').onclick=closeSheet;
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeSheet);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+
+/* expense editor */
+let editing=null,cat='bills';
+function editExpense(it,pre){
+  editing=it?it.id:null;
+  $('expTitle').textContent=it?'Edit expense':'Add expense';
+  $('fName').value=it?it.name:pre?pre.name:'';
+  $('fAmt').value=it?it.amt:pre&&pre.amt?pre.amt:'';
+  cat=it?it.cat:pre?pre.cat:'bills';segCat();
+  $('delBtn').style.display=it?'':'none';
+  openSheet('sh-exp');
+  setTimeout(()=>((it||pre)?$('fAmt'):$('fName')).focus(),230);
+}
+function segCat(){document.querySelectorAll('#catSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v===cat))}
+$('catSeg').onclick=e=>{if(e.target.dataset.v){cat=e.target.dataset.v;segCat()}};
+$('fName').addEventListener('change',()=>{const x=library().get($('fName').value.trim().toLowerCase());if(x&&!editing){cat=x.cat;segCat();if(!$('fAmt').value)$('fAmt').value=x.amt}});
+$('addBtn').onclick=()=>editExpense();
+$('list').onclick=e=>{const r=e.target.closest('.item');if(r)editExpense(S.cur.items.find(i=>i.id===r.dataset.id))};
+$('chipWrap').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;
+  if(b.dataset.lib!=null)editExpense(null,library().get(b.dataset.lib.trim().toLowerCase()));
+  else{const p=PRESETS[b.dataset.pre];editExpense(null,{name:p[0],cat:p[1]})}};
+$('expSave').onclick=()=>{
+  const amt=num($('fAmt').value);
+  if(!amt){$('fAmt').style.borderColor='var(--warn)';$('fAmt').focus();setTimeout(()=>$('fAmt').style.borderColor='',900);return}
+  const data={name:$('fName').value.trim()||'Expense',amt:String(amt),cat};
+  if(editing)Object.assign(S.cur.items.find(i=>i.id===editing),data);else S.cur.items.push({id:uid(),...data});
+  save();closeSheet();render();
+};
+$('sh-exp').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'&&e.target.id==='fAmt')$('expSave').click()});
+$('delBtn').onclick=()=>{S.cur.items=S.cur.items.filter(i=>i.id!==editing);save();closeSheet();render();toast('Expense removed')};
+
+/* save to history */
+function archiveCurrent(){
+  const snap=JSON.parse(JSON.stringify(S.cur));snap.savedAt=new Date().toISOString();
+  const i=S.history.findIndex(h=>h.id===snap.id);if(i>=0)S.history[i]=snap;else S.history.push(snap);
+}
+$('saveBtn').onclick=()=>{if(!num(S.cur.pay)&&!S.cur.items.length){toast('Nothing to save yet');return}archiveCurrent();save();render();toast('Saved to history')};
+
+/* new payday */
+let picks=[];
+$('newPayBtn').onclick=()=>{
+  const paid=S.cur.nextPay&&S.cur.nextPay<=iso(today())?S.cur.nextPay:iso(today());
+  $('nPay').value=S.cur.pay||'';$('nPaid').value=paid;$('nNext').value=addCycle(paid,S.freq);
+  const cur=new Set(S.cur.items.map(i=>i.name.trim().toLowerCase()));
+  picks=S.cur.items.map(i=>({name:i.name,cat:i.cat,amt:i.amt,on:true,src:'Last pay'}));
+  [...library().values()].filter(x=>!cur.has(x.name.trim().toLowerCase())).sort((a,b)=>a.when<b.when?1:-1)
+    .forEach(x=>picks.push({name:x.name,cat:x.cat,amt:x.amt,on:false,src:'Used '+dshort(x.when)}));
+  renderPicks();openSheet('sh-new');
+};
+function renderPicks(){
+  $('pickList').innerHTML=picks.length?picks.map((p,i)=>`<div class="pick ${p.on?'on-box':'off'}" data-i="${i}"><div class="box"></div><span class="dot" style="background:var(--c-${p.cat})"></span><div class="nm">${esc(p.name)}<small>${CATS[p.cat]} · ${p.src}</small></div><input inputmode="decimal" value="${esc(p.amt)}" aria-label="Amount for ${esc(p.name)}"></div>`).join('')
+    :'<div class="empty">No previous expenses yet.</div>';
+  pickTotal();
+}
+function pickTotal(){const n=picks.filter(p=>p.on),t=n.reduce((s,p)=>s+num(p.amt),0),pay=num($('nPay').value);
+  $('pickTotal').innerHTML=`${n.length} selected · <b>${fmt(t)}</b>`+(pay?` · leaves <b class="${pay-t<0?'neg':''}">${fmt(pay-t)}</b>`:'')}
+$('pickList').addEventListener('click',e=>{const r=e.target.closest('.pick');if(!r||e.target.tagName==='INPUT')return;const p=picks[r.dataset.i];p.on=!p.on;r.classList.toggle('on-box',p.on);r.classList.toggle('off',!p.on);pickTotal()});
+$('pickList').addEventListener('input',e=>{const r=e.target.closest('.pick');const p=picks[r.dataset.i];p.amt=e.target.value;if(!p.on){p.on=true;r.classList.add('on-box');r.classList.remove('off')}pickTotal()});
+$('nPay').addEventListener('input',pickTotal);
+$('nPaid').addEventListener('change',()=>{if($('nPaid').value)$('nNext').value=addCycle($('nPaid').value,S.freq)});
+$('pickAll').onclick=()=>{picks.forEach(p=>p.on=true);renderPicks()};
+$('pickNone').onclick=()=>{picks.forEach(p=>p.on=false);renderPicks()};
+$('newGo').onclick=()=>{
+  if(num(S.cur.pay)||S.cur.items.length)archiveCurrent();
+  S.cur=newPeriod({paidOn:$('nPaid').value||iso(today()),nextPay:$('nNext').value,freq:S.freq,pay:$('nPay').value,buffer:S.cur.buffer,
+    items:picks.filter(p=>p.on&&num(p.amt)).map(p=>({id:uid(),name:p.name,cat:p.cat,amt:String(num(p.amt))}))});
+  save();closeSheet();render();window.scrollTo(0,0);toast('New payday started · previous pay saved');
+};
+
+/* history detail */
+let viewing=null;
+$('histList').onclick=e=>{const r=e.target.closest('.hrow');if(!r)return;viewing=S.history.find(h=>h.id===r.dataset.h);showDetail()};
+function showDetail(){
+  const p=viewing,c=calc(p);
+  $('histDetail').innerHTML=`<h3>${dlong(p.paidOn)}</h3>
+    <p class="note" style="margin:-8px 0 14px">Covers ${dshort(p.paidOn)} – ${dshort(p.nextPay)} · ${c.days} days</p>
+    <div class="stats" style="margin-bottom:14px">
+      <div><span class="cap">Pay</span><span class="serif">${fmt(c.pay,0)}</span></div>
+      <div><span class="cap">Committed</span><span class="serif">${fmt(c.committed+c.buffer,0)}</span></div>
+      <div><span class="cap">Left</span><span class="serif ${c.free<0?'neg':''}">${fmt(c.free,0)}</span></div></div>
+    <div class="bar" style="margin:0 0 14px">${barHTML(c)}</div>
+    ${Object.keys(CATS).map(k=>{const its=p.items.filter(i=>i.cat===k);if(!its.length)return'';
+      return `<div class="group-h"><span class="dot" style="background:var(--c-${k})"></span>${CATS[k]}<span class="v">${fmt(c.t[k])}</span></div>`+
+      its.map(i=>`<div class="item" style="cursor:default"><div class="nm">${esc(i.name)}</div><span class="amt">${fmt(num(i.amt))}</span></div>`).join('')}).join('')}
+    ${c.buffer?`<div class="group-h">Buffer<span class="v">${fmt(c.buffer)}</span></div>`:''}
+    ${p.items.length?'':'<div class="empty">No expenses recorded.</div>'}`;
+  $('hDel').style.display=p.id===S.cur.id?'none':'';
+  openSheet('sh-hist');
+}
+$('hCopy').onclick=()=>copyText(summary(viewing));
+$('hDel').onclick=()=>$('hDelConfirm').classList.add('show');
+$('hDelNo').onclick=()=>$('hDelConfirm').classList.remove('show');
+$('hDelYes').onclick=()=>{S.history=S.history.filter(h=>h.id!==viewing.id);save();closeSheet();render();toast('Pay period deleted')};
+
+/* copy / backup / clear */
+function summary(p){const c=calc(p),L=[`Payday ${dlong(p.paidOn)} — ${fmt(c.pay)}`,''];
+  Object.keys(CATS).forEach(k=>{const its=p.items.filter(i=>i.cat===k);if(!its.length)return;L.push(`${CATS[k]}: ${fmt(c.t[k])}`);its.forEach(i=>L.push(`  • ${i.name} ${fmt(num(i.amt))}`))});
+  if(c.buffer)L.push(`Buffer: ${fmt(c.buffer)}`);
+  L.push('',`Left to spend: ${fmt(c.free)} (~${fmt(c.free/c.days)}/day for ${c.days} days)`);return L.join('\n')}
+async function copyText(t,msg='Copied'){try{await navigator.clipboard.writeText(t);toast(msg)}catch(e){toast('Copy not available here')}}
+$('copyBtn').onclick=()=>copyText(summary(S.cur),'Summary copied');
+$('backupBtn').onclick=()=>{$('backupText').value=JSON.stringify(S);openSheet('sh-backup')};
+$('bCopy').onclick=()=>copyText($('backupText').value,'Backup copied');
+$('bRestore').onclick=()=>{try{const o=JSON.parse($('backupText').value);if(!o.cur||!Array.isArray(o.history))throw 0;S=Object.assign(defaults(),o);save();closeSheet();render();toast('Restored')}catch(e){toast('That backup text isn\'t valid')}};
+$('clearBtn').onclick=()=>$('clearConfirm').classList.add('show');
+$('clearNo').onclick=()=>$('clearConfirm').classList.remove('show');
+$('clearYes').onclick=()=>{S=defaults();save();$('clearConfirm').classList.remove('show');render();toast('Cleared')};
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2000)}
+
+$('today').textContent=new Date().toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'long'});
+load();render();
+</script>
+</body>
+</html>
