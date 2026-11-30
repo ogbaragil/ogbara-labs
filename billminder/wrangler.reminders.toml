@@ -9,6 +9,11 @@ compatibility_date = "2026-05-24"
 # (Secrets are always kept.)
 keep_vars = true
 
+# Keeps the Worker's logs (3 days on the free plan) so each morning's run,
+# including the dry run, can be read afterwards in the dashboard.
+[observability]
+enabled = true
+
 [triggers]
 # 22:00 UTC daily = 9:00am Sydney in daylight saving (AEDT), 8:00am in winter (AEST).
 crons = ["0 22 * * *"]
