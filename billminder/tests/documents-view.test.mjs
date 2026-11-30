@@ -111,12 +111,17 @@ w.fetch = async (path, opts = {}) => {
 };
 const bill = (o) => d.run(`(() => { const b = normalizeBill(${JSON.stringify({ id: "b" + Math.random(), clientBillId: "c" + Math.random(), biller: "Optus", amount: 75, dueDate: "2026-12-08", hasDocument: true, ...o })}); state.bills.push(b); return b; })()`);
 const open = async (b) => { await d.run(`openDocumentViewer(state.bills.find((x) => x.id === ${JSON.stringify(b.id)}))`); };
-const shown = () => doc.querySelector("#docViewerBody iframe, #docViewerBody img")?.tagName || doc.querySelector("#docViewerBody").textContent.trim();
+const shown = () => (doc.querySelector("#docViewerBody .doc-panel") ? "PANEL" : doc.querySelector("#docViewerBody iframe, #docViewerBody img")?.tagName) || doc.querySelector("#docViewerBody").textContent.trim();
 
 let b1 = bill({ fileName: "62380393686_000608222247_P_20261124.pdf" });
 replies.push({ status: 200, type: "application/pdf", data: "%PDF-1.7" });
 await open(b1);
-ok(shown() === "IFRAME" && doc.querySelector("#docViewerBody iframe").src.startsWith("blob:"), "Gilbert's Optus PDF opens in the viewer from a local copy");
+ok(shown() === "PANEL" && !doc.querySelector("#docViewerBody iframe, #docViewerBody object, #docViewerBody embed"), "Gilbert's Optus PDF shows a panel, with no inline preview to break");
+const panel = doc.querySelector("#docViewerBody .doc-panel");
+ok(panel.querySelector(".doc-panel-name").textContent === "62380393686_000608222247_P_20261124.pdf" && /PDF scan · \d+ KB/.test(panel.querySelector(".doc-panel-meta").textContent) && /Open full screen/.test(panel.querySelector(".doc-panel-hint").textContent), "panel shows the file name, type and size, and how to view it", panel.textContent.replace(/\s+/g, " ").trim());
+ok(doc.querySelector("#docViewerTitle").textContent === "Optus scan", "the viewer is titled by biller; the long file name sits in the panel");
+const full = panel.querySelector('a[target="_blank"]');
+ok(full?.textContent === "Open full screen" && full.getAttribute("href").startsWith("blob:") && full.classList.contains("primary"), "Open full screen is the main button and opens the local copy");
 ok(seen[0].path.includes("raw=1") && seen[0].path.includes(encodeURIComponent(b1.clientBillId)) && seen[0].auth === "Bearer tok-gil", "fetched from Cleared's own server, signed in");
 ok(!seen[0].path.includes("syncSecret") && !seen[0].path.includes("appInstanceId"), "no leftover anonymous-mode parameters");
 const dl = doc.querySelector("#docViewerBody a[download]");
@@ -124,16 +129,16 @@ ok(dl?.getAttribute("download") === "62380393686_000608222247_P_20261124.pdf" &&
 
 replies.push({ status: 200, type: "application/pdf" });
 await open(bill({ fileName: "" }));
-ok(shown() === "IFRAME", "a PDF with no file name still shows as a PDF (it used to show a broken image)");
+ok(shown() === "PANEL", "a PDF with no file name is still treated as a PDF (it used to show a broken image)");
 ok(revoked.includes(made[0].u), "the previous local copy is released when another scan opens");
 
 replies.push({ status: 200, type: "application/octet-stream" });
 await open(bill({ fileName: "statement.PDF" }));
-ok(shown() === "IFRAME" && made.at(-1).blob.type === "application/pdf", "a PDF sent as generic data is shown as a PDF");
+ok(shown() === "PANEL" && made.at(-1).blob.type === "application/pdf", "a PDF sent as generic data is treated as a PDF, so full screen opens it as one");
 
 replies.push({ status: 200, type: "image/png" });
 await open(bill({ fileName: "photo.jpg" }));
-ok(shown() === "IMG", "photos show as pictures");
+ok(shown() === "IMG" && doc.querySelector('#docViewerBody a[target="_blank"]') && doc.querySelector("#docViewerBody a[download]"), "photos still show inline, with Open full screen and Download");
 
 replies.push({ status: 200, type: "image/heic" });
 await open(bill({ fileName: "IMG_0001.HEIC" }));
@@ -148,7 +153,7 @@ const b2 = bill({ fileName: "x.pdf" });
 await open(b2);
 ok(/Couldn't load/.test(shown()) && doc.querySelector("#docViewerRetry"), "a server hiccup offers Try again");
 doc.querySelector("#docViewerRetry").click(); await new Promise((r) => setTimeout(r, 30));
-ok(shown() === "IFRAME", "Try again loads it");
+ok(shown() === "PANEL", "Try again loads it");
 
 replies.push(new TypeError("Failed to fetch"));
 await open(bill({}));
