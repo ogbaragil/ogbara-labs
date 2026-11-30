@@ -1500,7 +1500,8 @@ async function extractWithAi() {
   try {
     const formData = new FormData();
     formData.append("pdf", state.currentPdfFile, state.currentPdfFile.name);
-    const response = await fetch("/api/extract-bill", { method: "POST", body: formData });
+    // Signed-in only: cloudflareFileRequest adds the session token and refreshes it on a 401.
+    const response = await cloudflareFileRequest("/api/extract-bill", { method: "POST", body: formData });
     const payload = await response.json().catch(() => null);
     if (!response.ok) {
       throw new Error(payload?.error || `AI service returned ${response.status}.`);
@@ -1989,6 +1990,7 @@ function toggleSignup() {
   state.signupMode = !state.signupMode;
   $("#authConfirmRow").hidden = !state.signupMode;
   $("#authPrimary").textContent = state.signupMode ? "Create account" : "Log in";
+  $("#authPassword").placeholder = state.signupMode ? "At least 10 characters" : "Your password";
   $("#authHeadline").textContent = state.signupMode ? "Create your Cleared account." : "Welcome back to Cleared.";
   $("#authToggleSignup").textContent = state.signupMode ? "Have an account? Log in" : "New here? Create account";
   $("#authForgotButton").hidden = state.signupMode;
@@ -2038,7 +2040,7 @@ async function createAccount() {
   const email = $("#authEmail").value.trim();
   const password = $("#authPassword").value;
   const confirm = $("#authConfirm").value;
-  if (!email || password.length < 6) { updateAuthStatus("Use an email and a password of at least 6 characters."); return; }
+  if (!email || password.length < 10) { updateAuthStatus("Use an email and a password of at least 10 characters."); return; }
   if (password !== confirm) { updateAuthStatus("Passwords do not match."); return; }
   const btn = $("#authPrimary");
   btn.disabled = true;
@@ -2107,7 +2109,7 @@ async function updatePassword() {
   if (!state.recoveryToken) { $("#resetPasswordStatus").textContent = "Use the reset link from your email first."; return; }
   const password = $("#newPasswordInput").value;
   const confirm = $("#confirmNewPasswordInput").value;
-  if (password.length < 6) { $("#resetPasswordStatus").textContent = "Use a password of at least 6 characters."; return; }
+  if (password.length < 10) { $("#resetPasswordStatus").textContent = "Use a password of at least 10 characters."; return; }
   if (password !== confirm) { $("#resetPasswordStatus").textContent = "Passwords do not match."; return; }
   $("#saveNewPasswordButton").disabled = true;
   $("#resetPasswordStatus").textContent = "Saving\u2026";

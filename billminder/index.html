@@ -44,7 +44,7 @@
             <input id="authEmail" type="email" placeholder="you@example.com" autocomplete="email" required>
           </label>
           <label>Password
-            <input id="authPassword" type="password" placeholder="At least 6 characters" autocomplete="current-password" required>
+            <input id="authPassword" type="password" placeholder="Your password" autocomplete="current-password" required>
           </label>
           <label id="authConfirmRow" hidden>Confirm password
             <input id="authConfirm" type="password" placeholder="Re-enter password" autocomplete="new-password">
@@ -326,7 +326,7 @@
       <form class="modal-card" id="resetPasswordForm">
         <div class="modal-head"><h2>Set a new password</h2><button class="icon-btn" id="closeResetPasswordButton" type="button" aria-label="Close">✕</button></div>
         <p class="muted" id="resetPasswordStatus">Enter a new password for your account.</p>
-        <label>New password<input id="newPasswordInput" type="password" placeholder="At least 6 characters" autocomplete="new-password" required></label>
+        <label>New password<input id="newPasswordInput" type="password" placeholder="At least 10 characters" autocomplete="new-password" required></label>
         <label>Confirm password<input id="confirmNewPasswordInput" type="password" placeholder="Re-enter password" autocomplete="new-password" required></label>
         <div class="sheet-actions"><button class="btn ghost" id="cancelResetPasswordButton" type="button">Cancel</button><button class="btn primary" id="saveNewPasswordButton" type="submit">Save password</button></div>
       </form>
@@ -375,6 +375,6 @@
       </div>
     </div>
 
-    <script src="app.js?v=cleared-18" defer></script>
+    <script src="app.js?v=cleared-19" defer></script>
   </body>
 </html>

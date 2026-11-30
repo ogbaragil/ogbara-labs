@@ -36,8 +36,9 @@ http://127.0.0.1:4173/
 
 Run `supabase/schema.sql` in a Supabase project SQL editor. Re-run it after this update so the new `category`, `recurrence`, and `anchor_day` columns (plus `user_settings`, payment note fields, `user_id`, `client_bill_id`, indexes, and authenticated policies) are created. The statements are idempotent, so re-running is safe.
 
-The MVP policy allows anon sync only when the request includes the browser's generated sync secret. Add Supabase Auth and per-user row-level security before using this for real shared or sensitive production data.
-Logged-in users sync through Supabase Auth and `user_id`. The hosted app requires sign-in before the dashboard can be used.
+There is no anonymous sync: bills, documents and AI extraction all require a signed-in Supabase session, and no RLS policy is granted to the `anon` role. Users sync through Supabase Auth and `user_id` (or their household). The `sync_secret` column is no longer written.
+
+The schema also creates `extraction_usage` and `increment_extraction_usage()`, which cap AI extraction at 50 scans per user per day (Australia/Melbourne date). Run the schema before deploying `functions/api/extract-bill.js`: extraction fails closed (HTTP 503) until the function exists.
 
 ## Cloudflare Pages
 
@@ -72,22 +73,25 @@ Create a separate Worker using `wrangler.reminders.toml`, then add these Worker 
 - `RESEND_API_KEY`
 - `RESEND_FROM_EMAIL`
 
-Optional Worker secrets:
+Also required for manual runs of `/run-reminders` (the endpoint returns 503 without it; the cron run is unaffected):
+
+- `REMINDER_CRON_SECRET`
+
+Optional Worker secret:
 
 - `RESEND_ALLOWED_TO`
-- `REMINDER_CRON_SECRET`
 
 The Worker cron is set to `0 18 * * *`, which runs daily at 18:00 UTC. It checks each user's saved timezone and reminder lead time, sends due reminder emails, and marks each bill as reminded so duplicate emails are avoided.
 
 ## Extraction note
 
-AI extraction is now the only extraction path — there is no browser-side PDF.js text extraction, offline regex parser, or on-device OCR anymore. Every uploaded PDF or photo is sent straight to the AI extractor, which runs through a Cloudflare Pages Function to the OpenAI Responses API as `input_file` (PDFs) or `input_image` (photos) items, constrained to a bill-details JSON schema. This runs automatically as soon as a file is selected, dropped, or scanned with the camera; the "Retry AI extract" button re-runs it on demand. Because this depends on the hosted Cloudflare Pages Function, AI extraction — and therefore all extraction — is unavailable when running purely locally without that backend; bills must be entered manually in that case.
+AI extraction is now the only extraction path — there is no browser-side PDF.js text extraction, offline regex parser, or on-device OCR anymore. Every uploaded PDF or photo (up to 10 MB, signed-in users only, 50 scans per user per day) is sent straight to the AI extractor, which runs through a Cloudflare Pages Function to the OpenAI Responses API as `input_file` (PDFs) or `input_image` (photos) items, constrained to a bill-details JSON schema. This runs automatically as soon as a file is selected, dropped, or scanned with the camera; the "Retry AI extract" button re-runs it on demand. Because this depends on the hosted Cloudflare Pages Function, AI extraction — and therefore all extraction — is unavailable when running purely locally without that backend; bills must be entered manually in that case.
 
 ## Scanned document storage
 
 When you attach a PDF or photo to a bill, Cleared uploads it to a private `bill-documents` bucket in Supabase Storage via `functions/api/documents.js`. While the bill is unpaid, a "View scanned document" button on the bill's detail sheet fetches a short-lived signed URL and shows it. The moment the bill is marked paid — including via the recurring-bill auto-advance — the stored file is deleted. Deleting a bill (or clearing all bills) also removes its stored document. As a safety net, `functions/api/bills.js` also purges any document for a bill it receives marked as paid or deleted, in case the direct delete call never reached the server (e.g. the app was closed offline).
 
-Documents are scoped the same way bills are: by household, by signed-in user, or — for anonymous/local-only use — by the device's `appInstanceId` + `syncSecret` pair. The server never trusts a path the client sends; it always recomputes the storage path itself from the caller's identity, so a request can only ever reach its own scope's documents. The upload/view/delete endpoints use the `SUPABASE_SERVICE_ROLE_KEY` secret (already required for household sharing) — the browser never receives it. Since document storage runs through the hosted Cloudflare Function, it's unavailable when running purely locally without that backend.
+Documents are scoped the same way bills are: by household, or by signed-in user. A signed-in session is required. The server never trusts a path the client sends; it always recomputes the storage path itself from the caller's identity, so a request can only ever reach its own scope's documents. The upload/view/delete endpoints use the `SUPABASE_SERVICE_ROLE_KEY` secret (already required for household sharing) — the browser never receives it. Since document storage runs through the hosted Cloudflare Function, it's unavailable when running purely locally without that backend.
 
 Create the storage bucket once, from the Supabase SQL editor:
 
