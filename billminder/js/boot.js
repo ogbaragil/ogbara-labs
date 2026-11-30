@@ -25,6 +25,9 @@ function init() {
   state.view = "overview";
   state.billsTab = "all";
   state.billsFocus = null;
+  state.billsQuery = "";
+  state.billsCat = "";
+  state.billsPay = "";
   state.selectedDate = null;
   state.calendarMonth = startOfDay(new Date());
   state.collapsed = {};
@@ -40,6 +43,7 @@ function init() {
   setupSettings();
   setupAuth();
   setupInstall();
+  setupModalA11y();
 
   handleRecoveryRedirect();
   handleInviteRedirect();
@@ -132,6 +136,17 @@ function flashBackup(btn, badge, kind) {
 }
 
 function setupBillsTabs() {
+  const search = $("#billsSearch");
+  search?.addEventListener("input", () => { state.billsQuery = search.value; state.billsFocus = null; renderBills(); });
+  search?.addEventListener("keydown", (e) => { if (e.key === "Escape" && search.value) { e.preventDefault(); clearBillFilters(); renderBills(); } });
+  const fbtn = $("#billsFilterBtn"), panel = $("#billsFilters");
+  fbtn?.addEventListener("click", () => {
+    panel.hidden = !panel.hidden;
+    fbtn.setAttribute("aria-expanded", String(!panel.hidden));
+    fbtn.classList.toggle("is-on", !panel.hidden);
+  });
+  $("#billsCatFilter")?.addEventListener("change", (e) => { state.billsCat = e.target.value; state.billsFocus = null; renderBills(); });
+  $("#billsPayFilter")?.addEventListener("change", (e) => { state.billsPay = e.target.value; state.billsFocus = null; renderBills(); });
   $$("#billsTabs button").forEach((b) => b.addEventListener("click", () => {
     state.billsTab = b.dataset.tab;
     state.billsFocus = null;
