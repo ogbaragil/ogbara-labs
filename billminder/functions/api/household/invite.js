@@ -1,4 +1,5 @@
 const DEFAULT_SUPABASE_URL = "https://qfjudxzxyvqraogwskwc.supabase.co";
+const DAILY_INVITE_LIMIT = 5;
 
 export async function onRequestPost({ request, env }) {
   if (!serviceKey(env)) {
@@ -12,6 +13,16 @@ export async function onRequestPost({ request, env }) {
   const email = String(payload?.email || "").trim().toLowerCase();
   if (!isEmail(email)) return json({ error: "Enter a valid email address." }, 400);
   if (email === String(user.email || "").toLowerCase()) return json({ error: "That's your own email address." }, 400);
+
+  // At most 5 invites a day per person: each one can send an email.
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const recentResp = await svc(env, `/rest/v1/household_invites?inviter_id=eq.${encodeURIComponent(user.id)}&created_at=gte.${encodeURIComponent(since)}&select=id`);
+  const recent = recentResp.ok ? await recentResp.json().catch(() => []) : [];
+  if (recent.length >= DAILY_INVITE_LIMIT) {
+    return json({ error: "You've sent the maximum of 5 invitations today. Try again tomorrow, or share the link from your last one." }, 429);
+  }
+  // Apps from Phase 3 on ask for the invite to be emailed; older ones don't.
+  const sendEmail = payload?.sendEmail === true;
 
   // Get or create the inviter's household.
   let householdId = (await membershipOf(env, user.id))?.household_id || null;
@@ -45,12 +56,12 @@ export async function onRequestPost({ request, env }) {
   const created = await svc(env, "/rest/v1/household_invites", {
     method: "POST",
     headers: { Prefer: "return=minimal" },
-    body: JSON.stringify({ household_id: householdId, inviter_id: user.id, invite_email: email, token: inviteToken, status: "pending" })
+    body: JSON.stringify({ household_id: householdId, inviter_id: user.id, invite_email: email, token: inviteToken, status: "pending", send_email: sendEmail })
   });
   if (!created.ok) return json({ error: await created.text() }, created.status);
 
   const link = new URL(`/?invite=${inviteToken}`, request.url).toString();
-  return json({ ok: true, email, token: inviteToken, link });
+  return json({ ok: true, email, token: inviteToken, link, emailQueued: sendEmail });
 }
 
 async function membershipOf(env, userId) {
