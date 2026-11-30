@@ -43,6 +43,8 @@ export async function onRequestPost({ request, env }) {
     timezone: normalizeTimezone(payload?.timezone),
     first_name: normalizeName(payload?.firstName),
     custom_categories: normalizeCustomCategories(payload?.customCategories),
+    // Only apps from Phase 3 on send this; older cached apps leave it as it is.
+    ...(typeof payload?.overdueNudges === "boolean" ? { overdue_nudges: payload.overdueNudges } : {}),
     updated_at: new Date().toISOString()
   };
 
@@ -95,6 +97,7 @@ function fromSupabaseRow(row) {
   return {
     reminderLeadDays: Number(row.reminder_lead_days ?? 3),
     emailReminders: Boolean(row.email_reminders),
+    overdueNudges: row.overdue_nudges !== false,
     timezone: row.timezone || "Australia/Melbourne",
     firstName: row.first_name || "",
     customCategories: Array.isArray(row.custom_categories) ? row.custom_categories : [],
