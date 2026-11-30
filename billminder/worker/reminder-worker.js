@@ -39,28 +39,39 @@ export default {
     }
 
     /**
-     * Optional protection for manual runs.
+     * Required protection for manual runs.
      *
-     * If REMINDER_CRON_SECRET exists in Cloudflare,
-     * the request must contain:
+     * REMINDER_CRON_SECRET must be set as a Worker
+     * secret, and the request must contain:
      *
      * Authorization: Bearer YOUR_SECRET
+     *
+     * Without the secret, manual runs are disabled.
+     * The scheduled cron run is not affected.
      */
-    if (env.REMINDER_CRON_SECRET) {
-      const expected =
-        `Bearer ${env.REMINDER_CRON_SECRET}`;
+    if (!env.REMINDER_CRON_SECRET) {
+      return jsonResponse(
+        {
+          error:
+            "Manual runs are disabled. Set REMINDER_CRON_SECRET on this Worker to enable them."
+        },
+        503
+      );
+    }
 
-      const received =
-        request.headers.get("Authorization");
+    const expected =
+      `Bearer ${env.REMINDER_CRON_SECRET}`;
 
-      if (received !== expected) {
-        return jsonResponse(
-          {
-            error: "Unauthorized."
-          },
-          401
-        );
-      }
+    const received =
+      request.headers.get("Authorization");
+
+    if (received !== expected) {
+      return jsonResponse(
+        {
+          error: "Unauthorized."
+        },
+        401
+      );
     }
 
     try {
@@ -140,8 +151,7 @@ async function runReminders(env, runDate) {
 
       console.log(
         [
-          `[Reminders] Checking user: ${setting.email}`,
-          `User ID: ${setting.user_id}`,
+          `[Reminders] Checking user: ${setting.user_id}`,
           `Timezone: ${timezone}`,
           `Today locally: ${userLocalDate}`,
           `Lead days: ${leadDays}`,
@@ -156,7 +166,7 @@ async function runReminders(env, runDate) {
       );
 
       console.log(
-        `[Reminders] ${setting.email}: found ${bills.length} eligible bill(s)`
+        `[Reminders] ${setting.user_id}: found ${bills.length} eligible bill(s)`
       );
 
       for (const bill of bills) {
@@ -178,7 +188,7 @@ async function runReminders(env, runDate) {
           )
         ) {
           console.log(
-            `[Reminders] Skipping ${bill.biller}: already sent to ${setting.email}`
+            `[Reminders] Skipping ${bill.biller}: already sent to ${setting.user_id}`
           );
 
           skipped += 1;
@@ -186,7 +196,7 @@ async function runReminders(env, runDate) {
         }
 
         console.log(
-          `[Reminders] Sending ${bill.biller} reminder to ${setting.email}`
+          `[Reminders] Sending ${bill.biller} reminder to ${setting.user_id}`
         );
 
         /**
@@ -238,13 +248,12 @@ async function runReminders(env, runDate) {
       }
     } catch (error) {
       console.error(
-        `[Reminders] Error for ${setting.email}:`,
+        `[Reminders] Error for ${setting.user_id}:`,
         error
       );
 
       errors.push({
         userId: setting.user_id,
-        email: setting.email,
         message:
           error?.message ||
           "Reminder processing failed."
@@ -380,7 +389,7 @@ async function sendReminderEmail(
 
   if (!isEmail(to)) {
     throw new Error(
-      `Invalid reminder email address: ${to}`
+      `Invalid reminder email address for user ${setting.user_id}.`
     );
   }
 
@@ -398,7 +407,7 @@ async function sendReminderEmail(
         .toLowerCase()
   ) {
     throw new Error(
-      `Recipient ${to} is blocked by RESEND_ALLOWED_TO.`
+      `Recipient for user ${setting.user_id} is blocked by RESEND_ALLOWED_TO.`
     );
   }
 
@@ -615,15 +624,18 @@ async function sendReminderEmail(
       .catch(() => null);
 
   if (!response.ok) {
+    /**
+     * Resend error messages can quote the recipient
+     * address, so log only the status and error name.
+     */
     console.error(
-      "[Reminders] Resend rejected email:",
-      JSON.stringify(result)
+      `[Reminders] Resend rejected email for user ${setting.user_id}: HTTP ${response.status}` +
+        (result?.name ? ` (${result.name})` : "")
     );
 
     throw new Error(
-      result?.message ||
-      result?.error ||
-      `Resend email failed with HTTP ${response.status}.`
+      `Resend email failed with HTTP ${response.status}` +
+        (result?.name ? ` (${result.name}).` : ".")
     );
   }
 
