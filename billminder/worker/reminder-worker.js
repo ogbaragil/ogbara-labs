@@ -20,7 +20,9 @@ export default {
       return;
     }
     ctx.waitUntil(
-      runReminders(env, runDate).finally(() => runInviteEmails(env, runDate))
+      runReminders(env, runDate)
+        .finally(() => runInviteEmails(env, runDate))
+        .finally(() => runHousekeeping(env, runDate))
     );
   },
 
@@ -559,6 +561,38 @@ function describeWhen(stage, dueDate, today) {
   if (days > 1) return `due ${date} (in ${days} days)`;
   const overdue = Math.abs(days);
   return `${overdue} day${overdue === 1 ? "" : "s"} overdue (was due ${date})`;
+}
+
+/* ============================================================
+   HOUSEKEEPING (Phase 4a) — once a day, after the reminders
+   ============================================================
+   Keeps the server-only logs small:
+     client_errors   older than 30 days
+     reminder_log    older than 400 days
+     bill_deletions  older than 400 days (apps only look back 180 days)
+   Each delete is independent; a failure is logged and skipped.
+   ============================================================ */
+
+const HOUSEKEEPING = [
+  { table: "client_errors", column: "created_at", days: 30 },
+  { table: "reminder_log", column: "sent_at", days: 400 },
+  { table: "bill_deletions", column: "deleted_at", days: 400 }
+];
+
+async function runHousekeeping(env, runDate) {
+  for (const job of HOUSEKEEPING) {
+    try {
+      const cutoff = new Date(runDate.getTime() - job.days * 86400000).toISOString();
+      const response = await supabaseFetch(
+        env,
+        `/rest/v1/${job.table}?${job.column}=lt.${encodeURIComponent(cutoff)}`,
+        { method: "DELETE", headers: { Prefer: "return=minimal" } }
+      );
+      if (!response.ok) console.error(`[Housekeeping] ${job.table}: HTTP ${response.status}`);
+    } catch (error) {
+      console.error(`[Housekeeping] ${job.table}:`, error?.message || error);
+    }
+  }
 }
 
 /* ============================================================
