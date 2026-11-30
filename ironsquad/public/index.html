@@ -186,6 +186,23 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);overf
   .hstats{grid-template-columns:minmax(0,1.3fr) repeat(3,minmax(46px,1fr))}
   .stick-fixed #stickBase,#app.lefty .stick-fixed #stickBase{left:50%;right:auto;margin-left:calc(var(--padsz) / -2)}
 }
+/* Touch landscape: the HUD moves into the control-side column above the pad/stick, so the stage spans the full height and the square board can use ~all of it. Desktop (fine pointer) keeps the layout above. */
+@media (orientation:landscape) and (pointer:coarse){
+  :root{padding-top:0;padding-bottom:0}
+  #app{grid-template-rows:auto minmax(0,1fr);grid-template-areas:"hud stage fire" "pad stage fire";row-gap:10px;padding-block:4px}
+  #app.lefty{grid-template-areas:"fire stage hud" "fire stage pad"}
+  #hud{align-self:start;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"sect btns" "stats stats";gap:8px}
+  .hsect{flex-direction:column;align-items:flex-start;gap:4px;overflow:hidden}
+  #hStage{font-size:16px}
+  .hbtns{gap:6px}
+  .hstats{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:7px}
+  .stat{padding-inline:7px}
+  .stat:first-child{grid-column:1/-1}
+  .stat:nth-child(2){border-left:0}
+  .stat:not(:first-child){border-top:1px solid var(--line);padding-top:7px}
+  .stat span{font-size:14px}
+  #editBar{grid-area:fire}
+}
 @media (hover:hover) and (pointer:fine){
   #pad,#fireWrap,#stickZone{display:none}
   .keys{display:block}
@@ -241,6 +258,17 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);overf
 #coach b{font-family:var(--display);font-weight:400;color:var(--amber);font-size:12px;letter-spacing:.06em}
 @keyframes coachIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
 @media (prefers-reduced-motion:reduce){#coach,.netdot.wait{animation:none}}
+/* install nudge (web players only, title screen) */
+.inst{display:flex;flex-direction:column;gap:9px;padding:11px 12px;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--cyan);border-radius:6px}
+.card .ihead{display:flex;gap:10px;align-items:flex-start;margin:0}
+.iico{flex:none;width:30px;height:30px;display:grid;place-items:center;border-radius:6px;background:#0e1211;border:1px solid var(--line);color:var(--cyan)}
+.iico svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2}
+.ihead b{display:block;font-family:var(--display);font-weight:400;font-size:12px;letter-spacing:.1em;color:var(--cyan)}
+.ihead small{display:block;margin-top:3px;font-size:13px;line-height:1.4;color:var(--fg);opacity:.9}
+.isteps{margin:0;padding-left:20px;font-size:13px;line-height:1.5;color:var(--muted)}
+.isteps b{color:var(--fg);font-weight:600}
+.ishare svg{width:14px;height:14px;vertical-align:-2px;fill:none;stroke:var(--fg);stroke-width:2}
+.inst .row .btn{font-size:12px;padding:9px 10px 7px}
 @media (max-width:360px){.mtile{gap:8px;padding:8px}.mtile .mi{width:30px;height:30px}.mtile .mi svg{width:17px;height:17px}.mtile b{font-size:11px;letter-spacing:.02em}.mtile small{font-size:11px}}
 </style>
 <style>html,body{margin:0}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}</style>
@@ -1183,7 +1211,32 @@ function titleCard(){const D=getDaily(),ts=totalStars();
  <p class="lede">Guard the beacon. Twenty tanks a sector, ten sectors, one Ironclad.</p>
  ${best||ts||prof.cr?`<div class="prog">${best?`<span><b>${best.toLocaleString()}</b>best score</span>`:''}${ts?`<span><b>${ts}</b>stars</span>`:''}${prof.cr?`<span><b>${prof.cr.toLocaleString()}</b>credits</span>`:''}</div>`:''}
  ${picker()}<button class="btn big" data-act="start">${startLabel()}</button>
- <div class="menu">${mtile('coop','coop','Co-op',netAvailable?'With a friend':'Needs a connection',!netAvailable)}${mtile('daily','daily','Daily',esc(D.twist.name))}${mtile('shop','shop','Workshop',prof.cr.toLocaleString()+' credits')}${mtile('editor','editor','Map editor',myMaps.length?myMaps.length+' saved':'Build your own')}${mtile('guide','guide','Field guide','Power-ups & tanks')}${mtile('controls','settings','Settings','Controls & sound')}</div></div>`}
+ <div class="menu">${mtile('coop','coop','Co-op',netAvailable?'With a friend':'Needs a connection',!netAvailable)}${mtile('daily','daily','Daily',esc(D.twist.name))}${mtile('shop','shop','Workshop',prof.cr.toLocaleString()+' credits')}${mtile('editor','editor','Map editor',myMaps.length?myMaps.length+' saved':'Build your own')}${mtile('guide','guide','Field guide','Power-ups & tanks')}${mtile('controls','settings','Settings','Controls & sound')}</div>${installBlock()}</div>`}
+/* ---------- install nudge: web players only, title screen only ---------- */
+const INST_KEY='ironsquad-install',INST_SNOOZE=30*864e5;
+let instPrompt=null;
+const isInstalled=()=>{try{return !!(navigator.standalone===true||(window.matchMedia&&(matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches)))}catch(e){return false}};
+function instGet(){try{return JSON.parse(localStorage.getItem(INST_KEY)||'{}')||{}}catch(e){return{}}}
+function instSet(o){try{localStorage.setItem(INST_KEY,JSON.stringify(o))}catch(e){}}
+if(isInstalled())instSet({installed:1});
+function instOS(){const ua=navigator.userAgent||'';
+ if(/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))return 'ios';
+ if(/Android/i.test(ua))return 'android';return ''}
+function instShow(){if(!/^https?:$/.test(location.protocol)||isInstalled())return false;const s=instGet();
+ if(s.installed||(s.snooze&&Date.now()-s.snooze<INST_SNOOZE))return false;
+ const os=instOS();if(!os)return false;
+ /* Android Chrome without the install event is usually already installed or not eligible, so stay quiet */
+ if(os==='android'&&!instPrompt&&/Chrome\//.test(navigator.userAgent)&&!/SamsungBrowser|Firefox|EdgA|OPR/.test(navigator.userAgent))return false;
+ return true}
+const SHARE_ICO='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7.5 7.5L12 3l4.5 4.5M7 11H5v10h14V11h-2"/></svg>';
+function installBlock(){if(!instShow())return '';const os=instOS();let body='',btn='';
+ if(instPrompt)btn='<button class="btn" data-act="install">Install</button>';
+ else if(os==='ios')body=`<ol class="isteps"><li>Tap <b>Share</b> <span class="ishare">${SHARE_ICO}</span> in Safari (under <b>⋯</b> on newer iPhones).</li><li>Choose <b>Add to Home Screen</b>.</li></ol>`;
+ else body='<ol class="isteps"><li>Open your browser\'s <b>menu ⋮</b>.</li><li>Choose <b>Install app</b> or <b>Add to Home screen</b>.</li></ol>';
+ return `<div class="inst" role="region" aria-label="Install Iron Squad"><p class="ihead"><span class="iico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2"/><path d="M10.5 18.5h3"/></svg></span><span><b>PLAY FULL-SCREEN</b><small>Add Iron Squad to your home screen. It opens like an app, with no browser bars.</small></span></p>${body}<div class="row">${btn}<button class="btn ghost" data-act="instnot">Not now</button></div></div>`}
+function refreshTitle(){if(state!=='title'||ctlReturn||overlay.hidden||!overlay.querySelector('.card.title'))return;const st=overlay.scrollTop;show(titleCard(),true);overlay.scrollTop=st}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instPrompt=e;refreshTitle()});
+addEventListener('appinstalled',()=>{instPrompt=null;instSet({installed:1});refreshTitle();toast('Installed. Iron Squad is on your home screen.')});
 function coopCard(){return `<div class="card"><p class="eyebrow">ONLINE CO-OP</p><h2>TWO PHONES</h2>
  <p>Team up with a friend on another phone. One of you hosts and picks the sector; the other joins with a four-letter code. You share the score and guard the beacon together.</p>
  <button class="btn choice" data-act="host"><span class="you" style="background:${PCOL[0][0]}"></span><span><b>HOST A GAME</b><small>You drive the gold tank and get a code to share.</small></span></button>
@@ -1567,6 +1620,8 @@ overlay.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!
  else if(a==='coop')show(coopCard());
  else if(a==='guide')openPanel(guideCard);
  else if(a==='copyjoin'&&net){try{navigator.clipboard.writeText(net.code).then(()=>toast('Code copied'),()=>toast('Code '+net.code))}catch(_){toast('Code '+net.code)}}
+ else if(a==='install'&&instPrompt){const p=instPrompt;instPrompt=null;try{p.prompt();Promise.resolve(p.userChoice).then(c=>{instSet(c&&c.outcome==='accepted'?{installed:1}:{snooze:Date.now()});refreshTitle()},refreshTitle)}catch(_){refreshTitle()}}
+ else if(a==='instnot'){instSet({snooze:Date.now()});refreshTitle()}
  else if(a==='host')hostLobby();
  else if(a==='join')joinLobby('');
  else if(a==='dojoin')doJoin();
