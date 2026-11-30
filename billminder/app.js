@@ -170,6 +170,7 @@ function paidByLabel(value) {
 const DEFAULT_SETTINGS = {
   reminderLeadDays: 3,
   emailReminders: false,
+  overdueNudges: true,
   firstName: "",
   namePrompted: false,
   customCategories: [],
@@ -247,6 +248,7 @@ function init() {
 
   handleRecoveryRedirect();
   handleInviteRedirect();
+  handleBillLink();
   updateAuthGate();
   render();
 
@@ -263,6 +265,7 @@ async function bootSession() {
     maybeAcceptInvite();
     maybeAskName();
   }
+  openPendingBillLink();
   window.addEventListener("focus", async () => {
     await ensureFreshSession();
     if (hasSyncConnection()) runSync();
@@ -1418,6 +1421,32 @@ async function loadHousehold() {
   } catch { /* ignore */ }
 }
 
+// Links in reminder emails look like /?bill=<client bill id>. The id is held
+// until the user is signed in and the bill has synced, then its detail opens.
+function handleBillLink() {
+  const params = new URLSearchParams(location.search);
+  const id = params.get("bill");
+  if (!id) return;
+  state.pendingBillLink = id.slice(0, 100);
+  const url = new URL(location.href);
+  url.searchParams.delete("bill");
+  history.replaceState({}, document.title, url.pathname + url.search + url.hash);
+}
+
+// afterSync: the bill list is now current, so a link to a bill that isn't
+// there (deleted, or not this account's) is dropped instead of waiting.
+function openPendingBillLink({ afterSync = false } = {}) {
+  const id = state.pendingBillLink;
+  if (!id || !hasActiveSession()) return;
+  const bill = state.bills.find((b) => b.clientBillId === id || b.id === id);
+  if (bill) {
+    state.pendingBillLink = null;
+    openDetailSheet(bill.id);
+  } else if (afterSync) {
+    state.pendingBillLink = null;
+  }
+}
+
 function maybeAcceptInvite() {
   if (state.inviteToken && hasActiveSession()) promptAcceptInvite();
 }
@@ -2205,6 +2234,10 @@ function setupSettings() {
     state.settings.emailReminders = e.target.checked;
     saveSettings(); updateEmailReminderHint(); scheduleSync(200);
   });
+  $("#overdueNudgeToggle")?.addEventListener("change", (e) => {
+    state.settings.overdueNudges = e.target.checked;
+    saveSettings(); scheduleSync(200);
+  });
   $("#rowSyncNow")?.addEventListener("click", () => syncSupabase());
   $("#rowExport")?.addEventListener("click", exportBills);
   $("#rowImport")?.addEventListener("click", () => $("#importInput").click());
@@ -2231,14 +2264,15 @@ function setupSettings() {
 
   if ($("#reminderLeadSelect")) $("#reminderLeadSelect").value = String(state.settings.reminderLeadDays);
   if ($("#emailReminderToggle")) $("#emailReminderToggle").checked = !!state.settings.emailReminders;
+  if ($("#overdueNudgeToggle")) $("#overdueNudgeToggle").checked = state.settings.overdueNudges !== false;
   updateEmailReminderHint();
 }
 
 function updateEmailReminderHint() {
   const hint = $("#emailReminderHint");
   if (hint) hint.textContent = state.settings.emailReminders
-    ? `Reminders email ${state.auth?.email || "your account"} ${state.settings.reminderLeadDays || 0} day(s) before each due date.`
-    : "Turn on to get an email before each bill is due.";
+    ? `One email a day to ${state.auth?.email || "your account"}, listing bills coming up, due and overdue.`
+    : "Turn on to get one email a day listing bills coming up, due and overdue.";
 }
 
 function exportBills() {
@@ -2790,6 +2824,7 @@ async function runSync() {
     saveBills(); saveSettings();
     render();
     updateSyncStatus("All data synced", "idle");
+    openPendingBillLink({ afterSync: true });
   } catch (err) {
     updateSyncStatus("Will sync when online", "err");
   } finally {
@@ -2838,6 +2873,7 @@ async function syncReminderSettings() {
       email: state.auth?.email || "",
       reminderLeadDays: state.settings.reminderLeadDays,
       emailReminders: state.settings.emailReminders,
+      overdueNudges: state.settings.overdueNudges !== false,
       firstName: state.settings.firstName || "",
       customCategories: customCategories(),
       timezone: state.settings.timezone
@@ -2870,6 +2906,7 @@ function applyRemoteSettings(settings) {
   if (!settings) return;
   state.settings.reminderLeadDays = Number(settings.reminderLeadDays ?? state.settings.reminderLeadDays);
   state.settings.emailReminders = Boolean(settings.emailReminders);
+  if (typeof settings.overdueNudges === "boolean") state.settings.overdueNudges = settings.overdueNudges;
   if (typeof settings.firstName === "string" && settings.firstName.trim()) {
     state.settings.firstName = settings.firstName.trim();
     state.settings.namePrompted = true;
@@ -2882,6 +2919,7 @@ function applyRemoteSettings(settings) {
   }
   if ($("#reminderLeadSelect")) $("#reminderLeadSelect").value = String(state.settings.reminderLeadDays);
   if ($("#emailReminderToggle")) $("#emailReminderToggle").checked = state.settings.emailReminders;
+  if ($("#overdueNudgeToggle")) $("#overdueNudgeToggle").checked = state.settings.overdueNudges !== false;
   updateEmailReminderHint();
 }
 
